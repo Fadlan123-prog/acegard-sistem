@@ -56,7 +56,7 @@ class ImportOrderController extends Controller
                 if ($file) {
                     $order->documents()->create([
                         'doc_type'  => $docType,
-                        'file_path' => $file->store('import-order-documents', 'public'),
+                        'file_path' => \App\Support\PrivateFiles::store($file, 'import-order-documents'),
                     ]);
                 }
             }

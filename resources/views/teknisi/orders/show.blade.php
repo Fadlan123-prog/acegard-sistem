@@ -314,8 +314,8 @@
                 @if ($invoice->job_photo)
                     <div>
                         <div class="ui-text-muted mb-1" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em">Foto Hasil</div>
-                        <a href="{{ Storage::url($invoice->job_photo) }}" target="_blank">
-                            <img src="{{ Storage::url($invoice->job_photo) }}"
+                        <a href="{{ route('private-file', ['path' => $invoice->job_photo]) }}" target="_blank">
+                            <img src="{{ route('private-file', ['path' => $invoice->job_photo]) }}"
                                  class="rounded border"
                                  style="width:140px;height:140px;object-fit:cover"
                                  alt="Foto Pekerjaan">
@@ -325,8 +325,8 @@
                 @if ($invoice->checklist_photo)
                     <div>
                         <div class="ui-text-muted mb-1" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em">Foto Checklist</div>
-                        <a href="{{ Storage::url($invoice->checklist_photo) }}" target="_blank">
-                            <img src="{{ Storage::url($invoice->checklist_photo) }}"
+                        <a href="{{ route('private-file', ['path' => $invoice->checklist_photo]) }}" target="_blank">
+                            <img src="{{ route('private-file', ['path' => $invoice->checklist_photo]) }}"
                                  class="rounded border"
                                  style="width:140px;height:140px;object-fit:cover"
                                  alt="Foto Checklist">

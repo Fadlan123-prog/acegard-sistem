@@ -56,7 +56,7 @@
         <x-ui.card>
             <h6 class="mb-2">Dokumen</h6>
             @foreach($order->documents as $doc)
-                <a href="{{ Storage::url($doc->file_path) }}" target="_blank" class="d-block small mb-1">
+                <a href="{{ route('private-file', ['path' => $doc->file_path]) }}" target="_blank" class="d-block small mb-1">
                     <iconify-icon icon="mdi:file-document-outline"></iconify-icon> {{ \App\Models\ExportOrderDocument::$docTypeLabels[$doc->doc_type] }}
                 </a>
             @endforeach

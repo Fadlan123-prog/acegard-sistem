@@ -217,7 +217,7 @@
         <label class="form-label fw-medium" style="font-size:13px">Foto Checklist</label>
         @if (!empty($installation->checklist_image))
             <div class="mb-2">
-                <img src="{{ Storage::url($installation->checklist_image) }}"
+                <img src="{{ route('private-file', ['path' => $installation->checklist_image]) }}"
                      alt="Checklist" style="max-height:80px;border-radius:6px;border:1px solid #e2e8f0">
             </div>
         @endif
@@ -230,7 +230,7 @@
         <label class="form-label fw-medium" style="font-size:13px">Foto Job Order</label>
         @if (!empty($installation->job_order_image))
             <div class="mb-2">
-                <img src="{{ Storage::url($installation->job_order_image) }}"
+                <img src="{{ route('private-file', ['path' => $installation->job_order_image]) }}"
                      alt="Job Order" style="max-height:80px;border-radius:6px;border:1px solid #e2e8f0">
             </div>
         @endif

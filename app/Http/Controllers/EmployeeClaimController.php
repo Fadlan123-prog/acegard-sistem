@@ -63,7 +63,7 @@ class EmployeeClaimController extends Controller
         }
 
         $proofPath = $request->hasFile('proof')
-            ? $request->file('proof')->store('employee-claims', 'public')
+            ? \App\Support\PrivateFiles::store($request->file('proof'), 'employee-claims')
             : null;
 
         $claim = DB::transaction(function () use ($data, $employee, $proofPath, $request) {

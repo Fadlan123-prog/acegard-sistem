@@ -206,6 +206,9 @@ Route::prefix('daftar-sales')->name('sales-network.')->controller(\App\Http\Cont
 */
 
 Route::middleware('auth')->group(function () {
+    Route::get('/private-files/{path}', [\App\Http\Controllers\PrivateFileController::class, 'show'])
+        ->where('path', '.*')->name('private-file');
+
     Route::prefix('notifications')->name('notifications.')->controller(NotificationController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/open/{id}', 'open')->name('open');

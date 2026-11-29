@@ -114,11 +114,11 @@ class CustomerPpfInstallationController extends Controller
 
         // ✅ upload checklist/job order (jadikan path string)
         if ($request->hasFile('checklist_image')) {
-            $data['checklist_image'] = $request->file('checklist_image')->store('ppf/docs', 'public');
+            $data['checklist_image'] = \App\Support\PrivateFiles::store($request->file('checklist_image'), 'ppf/docs');
         }
 
         if ($request->hasFile('job_order_image')) {
-            $data['job_order_image'] = $request->file('job_order_image')->store('ppf/docs', 'public');
+            $data['job_order_image'] = \App\Support\PrivateFiles::store($request->file('job_order_image'), 'ppf/docs');
         }
 
         $installation = CustomerPpfInstallation::create($data);
@@ -204,16 +204,16 @@ class CustomerPpfInstallationController extends Controller
         // ✅ replace file jika upload baru
         if ($request->hasFile('checklist_image')) {
             if ($ppf_installation->checklist_image) {
-                Storage::disk('public')->delete($ppf_installation->checklist_image);
+                \App\Support\PrivateFiles::delete($ppf_installation->checklist_image);
             }
-            $data['checklist_image'] = $request->file('checklist_image')->store('ppf/docs', 'public');
+            $data['checklist_image'] = \App\Support\PrivateFiles::store($request->file('checklist_image'), 'ppf/docs');
         }
 
         if ($request->hasFile('job_order_image')) {
             if ($ppf_installation->job_order_image) {
-                Storage::disk('public')->delete($ppf_installation->job_order_image);
+                \App\Support\PrivateFiles::delete($ppf_installation->job_order_image);
             }
-            $data['job_order_image'] = $request->file('job_order_image')->store('ppf/docs', 'public');
+            $data['job_order_image'] = \App\Support\PrivateFiles::store($request->file('job_order_image'), 'ppf/docs');
         }
 
         $ppf_installation->update($data);
@@ -238,10 +238,10 @@ class CustomerPpfInstallationController extends Controller
 
         // delete images
         if ($ppf_installation->checklist_image) {
-            Storage::disk('public')->delete($ppf_installation->checklist_image);
+            \App\Support\PrivateFiles::delete($ppf_installation->checklist_image);
         }
         if ($ppf_installation->job_order_image) {
-            Storage::disk('public')->delete($ppf_installation->job_order_image);
+            \App\Support\PrivateFiles::delete($ppf_installation->job_order_image);
         }
 
         $ppf_installation->delete();

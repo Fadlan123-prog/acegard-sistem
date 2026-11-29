@@ -288,16 +288,16 @@
                     @if ($invoice?->job_photo || $invoice?->checklist_photo)
                         <div class="d-flex gap-1 flex-shrink-0">
                             @if ($invoice->job_photo)
-                                <a href="{{ Storage::url($invoice->job_photo) }}" target="_blank">
-                                    <img src="{{ Storage::url($invoice->job_photo) }}"
+                                <a href="{{ route('private-file', ['path' => $invoice->job_photo]) }}" target="_blank">
+                                    <img src="{{ route('private-file', ['path' => $invoice->job_photo]) }}"
                                          class="rounded border"
                                          style="width:52px;height:52px;object-fit:cover"
                                          alt="Foto">
                                 </a>
                             @endif
                             @if ($invoice->checklist_photo)
-                                <a href="{{ Storage::url($invoice->checklist_photo) }}" target="_blank">
-                                    <img src="{{ Storage::url($invoice->checklist_photo) }}"
+                                <a href="{{ route('private-file', ['path' => $invoice->checklist_photo]) }}" target="_blank">
+                                    <img src="{{ route('private-file', ['path' => $invoice->checklist_photo]) }}"
                                          class="rounded border"
                                          style="width:52px;height:52px;object-fit:cover"
                                          alt="Checklist">
