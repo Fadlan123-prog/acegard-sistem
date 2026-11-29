@@ -89,7 +89,7 @@
             @unlessrole('superadmin')
             <li>
                 <a href="{{ route('my-kasbon.index') }}">
-                    <iconify-icon icon="solar:cash-outline" class="menu-icon"></iconify-icon>
+                    <iconify-icon icon="solar:hand-money-outline" class="menu-icon"></iconify-icon>
                     <span>Kasbon</span>
                 </a>
             </li>
