@@ -197,7 +197,13 @@ class ProductManagementController extends Controller
     private function validateCategory(Request $request, array $cfg, ?int $ignoreId = null): array
     {
         return $request->validate([
-            'name'     => ['required', 'string', 'max:100', Rule::unique($cfg['category_table'], 'name')->ignore($ignoreId)],
+            'name'     => ['required', 'string', 'max:100', Rule::unique($cfg['category_table'], 'name')->ignore($ignoreId),
+                function ($attr, $value, $fail) use ($cfg) {
+                    $buildingOnly = array_map('strtoupper', config('catalog.building_only_categories', []));
+                    if ($cfg['category_table'] === 'category_products' && in_array(strtoupper(trim((string) $value)), $buildingOnly, true)) {
+                        $fail('Kategori ini hanya untuk gedung dan tidak boleh dipasang di mobil.');
+                    }
+                }],
             'duration' => ['required', 'integer', 'min:0', 'max:20'],
         ], [
             'name.required'  => 'Nama kategori wajib diisi.',
