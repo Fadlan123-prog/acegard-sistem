@@ -969,9 +969,9 @@
             @endif {{-- end isAdmin || isSuperadmin --}}
 
             {{-- ═══════════════════════════════════════════
-                 SKOR KPI SAYA (siapa pun yang terhubung ke data karyawan)
+                 SKOR KPI SAYA (staf yang terhubung ke data karyawan; tidak untuk teknisi dan kenek)
             ═══════════════════════════════════════════ --}}
-            @if($user?->employee_id && Route::has('kpi.my-scorecard'))
+            @if($user?->employee_id && ! $user->hasAnyRole(['teknisi', 'kenek']) && Route::has('kpi.my-scorecard'))
             <li>
                 <a href="{{ route('kpi.my-scorecard') }}">
                     <iconify-icon icon="mdi:clipboard-check-outline" class="menu-icon"></iconify-icon>

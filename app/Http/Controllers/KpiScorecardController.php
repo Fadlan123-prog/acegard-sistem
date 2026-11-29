@@ -142,6 +142,8 @@ class KpiScorecardController extends Controller
     {
         $user = auth()->user();
 
+        abort_if($user->hasAnyRole(['teknisi', 'kenek']), 403, 'Skor KPI tidak tersedia untuk teknisi dan kenek.');
+
         if (! $user->employee_id) {
             abort(404, 'Akun kamu tidak terhubung ke data karyawan.');
         }

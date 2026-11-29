@@ -42,4 +42,28 @@ class SidebarKpiMenuTest extends TestCase
         $admin = $this->userWithRole('admin', $branch);
         $this->assertStringContainsString($link, $this->actingAs($admin)->get('/kpi/targets')->assertOk()->getContent());
     }
+
+    public function test_my_kpi_score_is_hidden_and_blocked_for_teknisi_and_kenek(): void
+    {
+        $branch = Branch::factory()->create();
+        $link = 'href="' . route('kpi.my-scorecard') . '"';
+
+        foreach (['teknisi', 'kenek'] as $role) {
+            $user = $this->userWithRole($role, $branch);
+            $emp = \App\Models\Employee::factory()->create(['branch_id' => $branch->id]);
+            $user->update(['employee_id' => $emp->id]);
+
+            $this->actingAs($user)->get(route('kpi.my-scorecard'))->assertForbidden();
+            $this->assertStringNotContainsString($link, $this->actingAs($user)->get('/teknisi/dashboard')->assertOk()->getContent());
+        }
+    }
+
+    public function test_my_kpi_score_menu_still_shows_for_admin_with_an_employee_record(): void
+    {
+        $branch = Branch::factory()->create();
+        $admin = $this->userWithRole('admin', $branch);
+        $admin->update(['employee_id' => \App\Models\Employee::factory()->create(['branch_id' => $branch->id])->id]);
+
+        $this->assertStringContainsString('Skor KPI Saya', $this->actingAs($admin)->get('/kpi/targets')->assertOk()->getContent());
+    }
 }
