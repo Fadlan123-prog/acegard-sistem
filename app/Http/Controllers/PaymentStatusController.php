@@ -33,7 +33,7 @@ class PaymentStatusController extends Controller
             ->selectRaw("'car' as type, i.id, i.invoice_number, DATE(i.invoice_date) as invoice_date, c.name as customer_name,
                 c.phone_number as phone, i.total_price, i.downpayment, i.remaining_payment, i.pelunasan_at,
                 CASE WHEN i.pelunasan_at IS NOT NULL OR i.status = 'paid' THEN 'paid'
-                     WHEN i.downpayment > 0 THEN 'partial' ELSE 'unpaid' END as pay_status");
+                     WHEN i.remaining_payment < i.total_price THEN 'partial' ELSE 'unpaid' END as pay_status");
 
         $building = DB::table('invoice_building as i')
             ->join('customer_building as c', 'c.id', '=', 'i.customer_building_id')
@@ -41,7 +41,7 @@ class PaymentStatusController extends Controller
             ->selectRaw("'building' as type, i.id, i.invoice_number, DATE(i.invoice_date) as invoice_date, c.name as customer_name,
                 c.phone_number as phone, i.total_price, i.down_payment as downpayment, i.remaining_payment, i.pelunasan_at,
                 CASE WHEN i.pelunasan_at IS NOT NULL OR i.status = 'paid' THEN 'paid'
-                     WHEN i.down_payment > 0 THEN 'partial' ELSE 'unpaid' END as pay_status");
+                     WHEN i.remaining_payment < i.total_price THEN 'partial' ELSE 'unpaid' END as pay_status");
 
         $ppf = DB::table('ppf_invoices as i')
             ->join('customer_ppf as c', 'c.id', '=', 'i.customer_ppf_id')

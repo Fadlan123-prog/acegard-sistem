@@ -428,6 +428,10 @@ Route::middleware(['auth', 'branch.access', 'role:superadmin|admin|owner|manager
     Route::get('/warranty/card/{cardNumber}/cp/{cp}', [CustomerController::class, 'download'])
         ->whereNumber('cp')->name('customer.warranty.card.download.cp');
 
+    // Batalkan pembayaran (cicilan) invoice mobil/gedung yang belum lunas
+    Route::post('/invoice-payments/{payment}/void', [\App\Http\Controllers\InvoicePaymentController::class, 'void'])
+        ->name('invoice-payments.void');
+
     // Invoice - Mobil
     Route::prefix('invoice')->name('invoice.')->controller(InvoiceController::class)->group(function () {
         Route::get('/create/{customer}', 'create')->name('create');

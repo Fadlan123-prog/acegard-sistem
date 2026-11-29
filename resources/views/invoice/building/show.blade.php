@@ -58,9 +58,21 @@
             &nbsp;·&nbsp; Waste stok default: <strong>{{ $invoice->waste_percent }}%</strong>
         </div>
         <form method="POST" action="{{ route('invoice.building.pelunasan', $invoice->id) }}"
-              onsubmit="return confirm('Konfirmasi pelunasan invoice ini?\nStok bahan akan dikurangi sekaligus.')">
+              onsubmit="var r={{ (int) $invoice->remaining_payment }},a=parseInt(this.amount.value||r);return confirm(a>=r?'Konfirmasi pelunasan invoice ini?\nStok bahan akan dikurangi sekaligus.':'Catat pembayaran sebagian Rp'+a.toLocaleString('id-ID')+'? Sisa Rp'+(r-a).toLocaleString('id-ID')+' tetap tertagih, stok belum dipotong.')">
             @csrf
             <div class="row g-2">
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold small mb-1">Jumlah dibayar (Rp)</label>
+                    <input type="number" name="amount" min="1" max="{{ (int) $invoice->remaining_payment }}" step="1"
+                           value="{{ (int) $invoice->remaining_payment }}"
+                           class="form-control form-control-sm @error('amount') is-invalid @enderror">
+                    @error('amount')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    <div class="form-text">Kurang dari sisa = pembayaran sebagian.</div>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold small mb-1">Catatan</label>
+                    <input type="text" name="notes" maxlength="255" class="form-control form-control-sm" placeholder="Opsional">
+                </div>
                 <div class="col-md-4">
                     <label class="form-label fw-semibold small mb-1">Metode Bayar</label>
                     <select name="type" class="form-select form-select-sm">
@@ -77,7 +89,7 @@
                 </div>
                 <div class="col-md-4 d-flex align-items-end">
                     <x-ui.button type="submit" variant="primary" size="sm" class="w-100">
-                        <iconify-icon icon="mdi:check" class="me-1"></iconify-icon>Tandai Lunas + Potong Stok
+                        <iconify-icon icon="mdi:check" class="me-1"></iconify-icon>Catat Pembayaran
                     </x-ui.button>
                 </div>
             </div>
@@ -106,6 +118,7 @@
         </div>
     </div>
     @endif
+    @include('invoice._payment-history')
 
 </x-ui.card>
 {{-- ═══ END STEP TRACKER ═════════════════════════════════════════════════════ --}}
@@ -235,11 +248,11 @@
             <tbody style="border-style: none !important;">
                 <tr style="border-style: none !important;">
                     <td style="width: 15rem; border-style: none !important;">INSTALATION DATE</td>
-                    <td style="border-style: none !important;">: {{ $customer->products->first()->warantee_start }}</td>
+                    <td style="border-style: none !important;">: {{ $customer->products->first()?->warantee_start }}</td>
                 </tr>
                 <tr style="border-style: none !important;">
                     <td style="width: 15rem; border-style: none !important;">VALID UNTIL</td>
-                    <td style="border-style: none !important;">: {{ $customer->products->first()->warantee_end }}</td>
+                    <td style="border-style: none !important;">: {{ $customer->products->first()?->warantee_end }}</td>
                 </tr>
 
             </tbody>

@@ -104,6 +104,11 @@ class Invoice extends Model
         return $this->belongsTo(User::class, 'qc_reviewed_by');
     }
 
+    public function payments()
+    {
+        return $this->morphMany(InvoicePayment::class, 'payable')->orderBy('paid_at');
+    }
+
     public function customer()
     {
         return $this->belongsTo(Customer::class);
