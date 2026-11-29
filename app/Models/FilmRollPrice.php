@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Model;
 
 /** Harga jual per roll utuh per film (katalog gedung), menurut kategori pembeli: franchise / non-franchise. */
 class FilmRollPrice extends Model
 {
+    use Auditable;
+
     protected $table = 'film_roll_prices';
 
     protected $fillable = [
