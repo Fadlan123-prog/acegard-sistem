@@ -17,7 +17,11 @@ Schedule::command('notify:scheduled')->dailyAt('07:00');
 Schedule::command('claims:reset-health-balances')->yearlyOn(1, 1, '00:30');
 
 // Backup database harian 02:00 (lihat docs/DEPLOY-HOSTINGER.md untuk salinan off-server & uji restore).
-Schedule::command('backup:database')->dailyAt('02:00')->withoutOverlapping();
+Schedule::command('backup:database')->dailyAt('02:00')->withoutOverlapping()
+    ->onFailure(fn () => \Illuminate\Support\Facades\Log::critical('Backup database harian GAGAL (backup:database).'));
+
+// Cek pagi: gagal dan tercatat critical bila backup terakhir hilang atau lebih tua dari 30 jam.
+Schedule::command('backup:status')->dailyAt('08:00');
 
 // Skor KPI otomatis dihitung ulang tiap jam untuk bulan berjalan.
 Schedule::command('kpi:auto-score')->hourly()->withoutOverlapping();

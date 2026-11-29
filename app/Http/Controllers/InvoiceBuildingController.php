@@ -19,6 +19,7 @@ class InvoiceBuildingController extends Controller
     public function __construct(
         private InvoiceCalculationService $calc,
         private FilmStockPoolService $filmStock,
+        private \App\Services\InvoicePaymentService $payments,
     ) {}
 
     public function create(CustomerBuilding $customer)
@@ -318,7 +319,12 @@ class InvoiceBuildingController extends Controller
         $discount         = $priceCalc['discount'];
         $downPayment      = $priceCalc['downpayment'];
         $totalPrice       = $priceCalc['total_price'];
+        // Cicilan yang sudah masuk tidak boleh hilang saat harga/DP diedit.
+        $priceCalc['remaining_payment'] = max(0, $priceCalc['remaining_payment'] - $this->payments->paidTotal($invoice));
         $remainingPayment = $priceCalc['remaining_payment'];
+        if ($remainingPayment > 0 && $this->payments->paidTotal($invoice) > 0) {
+            $data['status'] = 'partial';
+        }
 
         if ($priceCalc['discount'] > $priceCalc['price']) {
             throw \Illuminate\Validation\ValidationException::withMessages(['discount' => 'Diskon tidak boleh melebihi total harga.']);
@@ -395,7 +401,10 @@ class InvoiceBuildingController extends Controller
         $request->validate([
             'type'         => ['nullable', 'in:cash,credit,transfer'],
             'waste_percent'=> ['nullable', 'numeric', 'min:0', 'max:100'],
+            'amount'       => ['nullable', 'integer', 'min:1'],
+            'notes'        => ['nullable', 'string', 'max:255'],
         ]);
+        $requested = $request->filled('amount') ? (int) $request->input('amount') : null;
 
         $now          = now();
         $wastePercent = (float) ($request->input('waste_percent') ?? $invoice->waste_percent ?? 10);
@@ -413,20 +422,36 @@ class InvoiceBuildingController extends Controller
                 return back()->with('error', 'Pelunasan sudah pernah dicatat sebelumnya.');
             }
 
-            // Step 2: catat pelunasan
-            $invoice->update([
-                'remaining_payment' => 0,
+            // Step 2: catat pembayaran. Kurang dari sisa tagihan = cicilan, invoice belum lunas.
+            $method = $request->input('type') ?? $locked->type;
+            $amount = $requested ?? (int) $locked->remaining_payment;
+
+            if ($amount > 0) {
+                $this->payments->record($locked, $amount, $method, $request->input('notes'));
+            }
+
+            if ((int) $locked->remaining_payment > 0) {
+                $locked->update(['status' => 'partial', 'type' => $method]);
+                DB::commit();
+
+                return back()->with('success', 'Pembayaran Rp' . number_format($amount, 0, ',', '.')
+                    . ' tercatat. Sisa tagihan Rp' . number_format((int) $locked->remaining_payment, 0, ',', '.') . '.');
+            }
+
+            $locked->update([
                 'status'            => 'paid',
                 'pelunasan_at'      => $now,
                 'pelunasan_by'      => auth()->id(),
-                'type'              => $request->input('type') ?? $invoice->type,
+                'type'              => $method,
                 'waste_percent'     => $wastePercent,
             ]);
+            $invoice->refresh();
 
             // Komisi teknisi gedung (per meter) — eligible saat lunas
             app(\App\Services\BuildingCommissionService::class)->release($invoice->fresh());
 
             // Potong stok saat pelunasan
+            $stockDeducted = false;
             if ($customer && $customer->products->isNotEmpty()) {
                 $buildingProducts = $customer->products->map(fn ($p) => [
                     'customer_building_product' => $p,
@@ -443,12 +468,20 @@ class InvoiceBuildingController extends Controller
                     'stock_deducted_at' => $now,
                     'stock_deducted_by' => auth()->id(),
                 ]);
+                $stockDeducted = true;
             }
 
             DB::commit();
 
+            if (! $stockDeducted) {
+                return back()->with('warning', 'Pelunasan tercatat. Stok tidak dipotong karena customer ini belum punya produk gedung terdaftar.');
+            }
+
             return back()->with('success', 'Pelunasan berhasil dicatat dan stok bahan telah dikurangi.');
 
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            DB::rollBack();
+            throw $e;
         } catch (\Throwable $e) {
             DB::rollBack();
 
@@ -465,6 +498,13 @@ class InvoiceBuildingController extends Controller
     {
         $invoice = InvoiceBuilding::findOrFail($id);
         $this->authorizeBranchForInvoice($invoice);
+
+        // Invoice lunas sudah memotong stok dan merilis komisi teknisi; menghapusnya
+        // meninggalkan stok tak kembali dan komisi yatim (FK nullOnDelete).
+        if ($invoice->isStep2Done()) {
+            return back()->with('error',
+                'Invoice yang sudah lunas tidak dapat dihapus. Gunakan fitur koreksi atau hubungi superadmin.');
+        }
 
         DB::beginTransaction();
 

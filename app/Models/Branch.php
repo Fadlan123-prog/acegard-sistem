@@ -2,12 +2,13 @@
 
 namespace App\Models;
 
+use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 class Branch extends Model
 {
-    use HasFactory;
+    use Auditable, HasFactory;
 
     protected $table = 'branches';
 
@@ -15,6 +16,7 @@ class Branch extends Model
         'name',
         'code',
         'type',
+        'ownership_type',
         'status',
         'city',
         'province',
@@ -32,6 +34,17 @@ class Branch extends Model
         'opening_date',
         'notes',
     ];
+
+    /** Kategori cabang (franchise / non-franchise); menentukan harga roll antar cabang. */
+    public const OWNERSHIP_TYPES = [
+        'franchise'     => 'Franchise',
+        'non_franchise' => 'Non-Franchise',
+    ];
+
+    public function getOwnershipLabelAttribute(): ?string
+    {
+        return self::OWNERSHIP_TYPES[$this->ownership_type] ?? null;
+    }
 
     protected $casts = [
         'working_days' => 'array',

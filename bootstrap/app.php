@@ -25,19 +25,10 @@ $app = Application::configure(basePath: dirname(__DIR__))
         // Akun dengan password sementara dari admin dikunci ke halaman ganti password.
         $middleware->appendToGroup('web', \App\Http\Middleware\EnsurePasswordIsFresh::class);
 
-        // Deliberately NOT calling trustProxies() here (audit finding M-14).
-        // If Hostinger fronts the app with a reverse proxy/load balancer,
-        // REMOTE_ADDR is the proxy's own IP, not the visitor's — which makes
-        // every throttle:X,1 limiter on the public warranty/login routes
-        // effectively share one bucket across all visitors. But blindly
-        // trusting '*' when there is NO proxy in front (common on standard
-        // shared/VPS PHP hosting, where the web server IS the origin) would
-        // let any client spoof X-Forwarded-For and bypass those same rate
-        // limits entirely — worse than the current state. Confirm the real
-        // network topology on the live server first, then either set
-        // TRUSTED_PROXIES in .env and read it here, or leave this as-is if
-        // there is no proxy:
-        //   $middleware->trustProxies(at: explode(',', env('TRUSTED_PROXIES', '')));
+        // Proxy tepercaya diatur lewat TRUSTED_PROXIES di .env (lihat config/app.php dan
+        // AppServiceProvider). Kosong = header X-Forwarded-For diabaikan, sehingga klien tidak
+        // bisa memalsukan IP untuk melewati throttle. Isi hanya bila ada reverse proxy di depan
+        // aplikasi (IP proxy dipisah koma), jangan '*' kecuali server tidak bisa diakses langsung.
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Halaman 429 ramah untuk publik: /warranty, /warranty/cards, /warranty/ppf-cards

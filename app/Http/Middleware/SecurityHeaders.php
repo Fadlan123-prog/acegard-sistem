@@ -29,6 +29,10 @@ class SecurityHeaders
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
 
+        // Direktif yang tidak menyentuh skrip/gaya inline langsung ditegakkan: tanpa plugin
+        // object/embed, tanpa <base> palsu, dan halaman tidak bisa dibingkai situs lain.
+        $response->headers->set('Content-Security-Policy', "object-src 'none'; base-uri 'self'; frame-ancestors 'self'");
+
         $response->headers->set('Content-Security-Policy-Report-Only', implode('; ', [
             "default-src 'self'",
             "img-src 'self' data: https:",

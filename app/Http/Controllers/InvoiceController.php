@@ -32,6 +32,7 @@ class InvoiceController extends Controller
         private FilmStockPoolService $filmStock,
         private DocumentNumberService $docNumbers,
         private DashboardCacheService $dashCache,
+        private \App\Services\InvoicePaymentService $payments,
         private BranchContext $branch,
     ) {}
 
@@ -212,7 +213,12 @@ class InvoiceController extends Controller
         $discount         = $priceCalc['discount'];
         $downpayment      = $priceCalc['downpayment'];
         $totalPrice       = $priceCalc['total_price'];
+        // Cicilan yang sudah masuk tidak boleh hilang saat harga/DP diedit.
+        $priceCalc['remaining_payment'] = max(0, $priceCalc['remaining_payment'] - $this->payments->paidTotal($invoice));
         $remainingPayment = $priceCalc['remaining_payment'];
+        if ($remainingPayment > 0 && $this->payments->paidTotal($invoice) > 0) {
+            $data['status'] = 'partial';
+        }
 
         if ($data['status'] === 'paid' && $priceCalc['remaining_payment'] > 0) {
             throw \Illuminate\Validation\ValidationException::withMessages([
@@ -265,7 +271,18 @@ class InvoiceController extends Controller
     {
         $this->authorizeBranchForInvoice($invoice);
 
-        if ($invoice->isQcBlocking()) {
+        $data = $request->validate([
+            'payment_method' => ['nullable', 'in:cash,credit,transfer,tokopedia'],
+            'amount'         => ['nullable', 'integer', 'min:1'],
+            'notes'          => ['nullable', 'string', 'max:255'],
+        ]);
+        $requested = isset($data['amount']) ? (int) $data['amount'] : null;
+
+        // Pembayaran sebagian (kurang dari sisa tagihan) tidak menyelesaikan invoice,
+        // jadi tidak ditahan QC. QC hanya menahan pelunasan penuh dan potong stok.
+        $isPartial = !$invoice->isStep2Done() && $requested !== null && $requested < (int) $invoice->remaining_payment;
+
+        if (!$isPartial && $invoice->isQcBlocking()) {
             $message = $invoice->isQcFailed()
                 ? 'Invoice belum bisa dilunasi — QC ditolak dan menunggu perbaikan teknisi.' . ($invoice->qc_notes ? ' Catatan: ' . $invoice->qc_notes : '')
                 : 'Invoice belum bisa dilunasi — menunggu pemeriksaan QC dari supervisor.';
@@ -278,37 +295,56 @@ class InvoiceController extends Controller
             return back()->with('error', 'Pelunasan sudah dicatat dan stok sudah dipotong sebelumnya.');
         }
 
-
-        $data = $request->validate([
-            'payment_method' => ['nullable', 'in:cash,credit,transfer,tokopedia'],
-        ]);
-
         $now = now();
 
         // Tahap 1: Catat pembayaran — commit terpisah agar tidak ikut rollback jika stok gagal
+        $partialMessage = null;
         try {
             DB::beginTransaction();
             // Baca ulang dengan lock: dua request bersamaan (double-click) tidak boleh
-            // sama-sama mencatat pelunasan.
+            // sama-sama mencatat pembayaran yang sama.
             $locked = Invoice::lockForUpdate()->findOrFail($invoice->id);
             if (!$locked->isStep2Done()) {
-                $locked->update([
-                    'remaining_payment' => 0,
-                    'status'            => 'paid',
-                    'paid_at'           => $now,
-                    'pelunasan_at'      => $now,
-                    'pelunasan_by'      => auth()->id(),
-                    'payment_method'    => $data['payment_method'] ?? $locked->payment_method,
-                ]);
+                $method = $data['payment_method'] ?? $locked->payment_method;
+                $amount = $requested ?? (int) $locked->remaining_payment;
+
+                if ($amount > 0) {
+                    $this->payments->record($locked, $amount, $method, $data['notes'] ?? null);
+                }
+
+                if ((int) $locked->remaining_payment === 0) {
+                    $locked->update([
+                        'status'         => 'paid',
+                        'paid_at'        => $now,
+                        'pelunasan_at'   => $now,
+                        'pelunasan_by'   => auth()->id(),
+                        'payment_method' => $method,
+                    ]);
+                } else {
+                    $locked->update(['status' => 'partial', 'payment_method' => $method]);
+                    $partialMessage = 'Pembayaran Rp' . number_format($amount, 0, ',', '.')
+                        . ' tercatat. Sisa tagihan Rp' . number_format((int) $locked->remaining_payment, 0, ',', '.') . '.';
+                }
             }
             DB::commit();
             $invoice->refresh();
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            DB::rollBack();
+            throw $e;
         } catch (\Throwable $e) {
             DB::rollBack();
             return back()->with('error', 'Gagal mencatat pelunasan: ' . $e->getMessage());
         }
 
-        // Tahap 2: Potong stok kaca film — gagal tidak membatalkan pembayaran
+        if ($partialMessage !== null) {
+            $this->bustInvoiceCaches($invoice);
+            return back()->with('success', $partialMessage);
+        }
+
+        // Tahap 2: Potong stok kaca film — gagal tidak membatalkan pembayaran.
+        // $stockOutcome dipakai untuk pesan akhir: done | none (tidak ada produk) | failed.
+        $stockOutcome = $invoice->isStockDeducted() ? 'done' : 'none';
+        $stockError = null;
         if (!$invoice->isStockDeducted()) {
             try {
                 $invoice->loadMissing('customer.customerProducts');
@@ -335,33 +371,21 @@ class InvoiceController extends Controller
                         ]);
                     }
                     DB::commit();
+                    $stockOutcome = 'done';
                 }
             } catch (\Throwable $e) {
                 DB::rollBack();
+                $stockOutcome = 'failed';
+                $stockError = $e->getMessage();
                 \Illuminate\Support\Facades\Log::warning('[recordPelunasan] Stok gagal dipotong', [
                     'invoice_id' => $invoice->id,
                     'error'      => $e->getMessage(),
                 ]);
-                // Pelunasan tetap berhasil — stok bisa dipotong manual nanti
+                // Pelunasan tetap berhasil — stok bisa dipotong ulang lewat tombol "Potong Stok Ulang"
             }
         }
 
-        // Bust dashboard cache — invoice is now paid, summary totals changed
-        try {
-            $invoice->loadMissing('customer');
-            $customer = $invoice->customer;
-            $branchId = $customer?->branch_id ?? $this->branch->idOrNull();
-            if ($branchId) {
-                $this->dashCache->invalidate($branchId);
-            }
-            // Bust teknisi/kenek per-employee caches (commission status changed)
-            if ($customer?->tukang_id) {
-                $this->dashCache->invalidateTeknisi($customer->tukang_id);
-            }
-            if ($customer?->kenek_id) {
-                $this->dashCache->invalidateTeknisi($customer->kenek_id);
-            }
-        } catch (\Throwable) {}
+        $this->bustInvoiceCaches($invoice);
 
         // Notify admins: commission not yet released
         try {
@@ -374,7 +398,35 @@ class InvoiceController extends Controller
             // Notification failure must never cancel pelunasan
         }
 
+        if ($stockOutcome === 'failed') {
+            return back()->with('warning', 'Pelunasan tercatat, tetapi STOK BELUM TERPOTONG: ' . $stockError
+                . ' Perbaiki stok lalu tekan "Potong Stok Ulang" di invoice ini.');
+        }
+
+        if ($stockOutcome === 'none') {
+            return back()->with('warning', 'Pelunasan tercatat. Stok tidak dipotong karena customer ini belum punya produk film terdaftar.');
+        }
+
         return back()->with('success', 'Pelunasan berhasil dicatat dan stok terpotong. Silakan rilis komisi.');
+    }
+
+    /** Bust cache dashboard cabang dan teknisi setelah ada perubahan pembayaran/status invoice. */
+    private function bustInvoiceCaches(Invoice $invoice): void
+    {
+        try {
+            $invoice->loadMissing('customer');
+            $customer = $invoice->customer;
+            $branchId = $customer?->branch_id ?? $this->branch->idOrNull();
+            if ($branchId) {
+                $this->dashCache->invalidate($branchId);
+            }
+            if ($customer?->tukang_id) {
+                $this->dashCache->invalidateTeknisi($customer->tukang_id);
+            }
+            if ($customer?->kenek_id) {
+                $this->dashCache->invalidateTeknisi($customer->kenek_id);
+            }
+        } catch (\Throwable) {}
     }
 
     public function releaseCommission(Request $request, Invoice $invoice)

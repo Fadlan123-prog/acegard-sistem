@@ -211,8 +211,8 @@ class TeknisiDashboardController extends Controller
             'checklist_photo.max'      => 'Ukuran foto checklist maksimal 5MB.',
         ]);
 
-        $jobPhotoPath      = $request->file('job_photo')->store('job-photos', 'public');
-        $checklistPhotoPath = $request->file('checklist_photo')->store('job-photos', 'public');
+        $jobPhotoPath      = \App\Support\PrivateFiles::store($request->file('job_photo'), 'job-photos');
+        $checklistPhotoPath = \App\Support\PrivateFiles::store($request->file('checklist_photo'), 'job-photos');
 
         $invoice->update([
             'work_status'     => 'completed',

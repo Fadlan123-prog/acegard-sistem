@@ -49,7 +49,7 @@ class ExportOrderController extends Controller
                 if ($file) {
                     $order->documents()->create([
                         'doc_type'  => $docType,
-                        'file_path' => $file->store('export-order-documents', 'public'),
+                        'file_path' => \App\Support\PrivateFiles::store($file, 'export-order-documents'),
                     ]);
                 }
             }

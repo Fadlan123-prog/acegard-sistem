@@ -2,47 +2,61 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\BranchRollPrice;
 use App\Models\CategoryProduct;
 use App\Models\CategoryProductBuilding;
+use App\Models\Branch;
+use App\Models\FilmRollPrice;
 use Illuminate\Http\Request;
 
-/** Daftar harga jual roll antar cabang, satu harga per kategori film. */
+/**
+ * Daftar harga jual roll: satu daftar per nama film (mobil dan gedung sama), dua kolom
+ * menurut kategori pembeli (franchise / non-franchise), dipakai Invoice Roll Antar Cabang.
+ */
 class BranchRollPriceController extends Controller
 {
     public function index()
     {
-        $car = CategoryProduct::orderBy('name')->get(['id', 'name']);
-        $building = CategoryProductBuilding::whereNotNull('name')->orderBy('name')->get(['id', 'name']);
+        $carNames = CategoryProduct::whereNotNull('name')->pluck('name')
+            ->map(fn ($n) => strtoupper(trim($n)))->all();
+
+        $films = CategoryProductBuilding::whereNotNull('name')->orderBy('name')->get(['id', 'name']);
+        $prices = FilmRollPrice::whereIn('category_product_building_id', $films->pluck('id'))
+            ->get()->keyBy('category_product_building_id');
 
         return view('branch-roll-prices.index', [
-            'car'           => $car,
-            'building'      => $building,
-            'carPrices'     => BranchRollPrice::whereNotNull('category_product_id')->pluck('price', 'category_product_id'),
-            'buildingPrices' => BranchRollPrice::whereNotNull('category_product_building_id')->pluck('price', 'category_product_building_id'),
+            'films'      => $films,
+            'prices'     => $prices,
+            'carNames'   => $carNames,
+            'ownerships' => Branch::OWNERSHIP_TYPES,
         ]);
     }
 
     public function update(Request $request)
     {
         $data = $request->validate([
-            'car'        => ['nullable', 'array'],
-            'car.*'      => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
-            'building'   => ['nullable', 'array'],
-            'building.*' => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
+            'prices'                 => ['nullable', 'array'],
+            'prices.*'               => ['nullable', 'array'],
+            'prices.*.franchise'     => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
+            'prices.*.non_franchise' => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
         ]);
 
-        foreach (['car' => 'category_product_id', 'building' => 'category_product_building_id'] as $key => $column) {
-            foreach (($data[$key] ?? []) as $categoryId => $price) {
-                if ($price === null || $price === '') {
-                    BranchRollPrice::where($column, $categoryId)->delete();
-                    continue;
-                }
+        $valid = CategoryProductBuilding::whereNotNull('name')->pluck('id')->all();
 
-                BranchRollPrice::updateOrCreate([$column => (int) $categoryId], ['price' => $price, 'unit' => 'roll']);
+        foreach (($data['prices'] ?? []) as $categoryId => $row) {
+            if (!in_array((int) $categoryId, $valid, true)) {
+                continue;
             }
+
+            // Kosong = 0 (belum diatur). Baris tidak dihapus karena dirujuk item Invoice Mitra lama.
+            FilmRollPrice::updateOrCreate(
+                ['category_product_building_id' => (int) $categoryId],
+                [
+                    'price_franchise'     => $row['franchise'] ?? 0,
+                    'price_non_franchise' => $row['non_franchise'] ?? 0,
+                ]
+            );
         }
 
-        return back()->with('success', 'Harga roll antar cabang disimpan.');
+        return back()->with('success', 'Harga roll disimpan.');
     }
 }

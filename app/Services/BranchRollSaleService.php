@@ -2,12 +2,15 @@
 
 namespace App\Services;
 
+use App\Models\Branch;
 use App\Models\BranchRollInvoice;
 use App\Models\BranchRollInvoiceItem;
 use App\Models\BranchRollInvoiceRoll;
-use App\Models\BranchRollPrice;
+use App\Models\CategoryProduct;
+use App\Models\CategoryProductBuilding;
 use App\Models\FilmRollEntry;
 use App\Models\FilmStockPool;
+use App\Models\FilmRollPrice;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -27,33 +30,60 @@ class BranchRollSaleService
 {
     public function __construct(private DocumentNumberService $docNumbers) {}
 
-    public function priceFor(FilmStockPool $pool): ?BranchRollPrice
+    /** Kategori cabang (franchise / non-franchise), null bila belum diatur. */
+    public function ownershipOf(?int $branchId): ?string
+    {
+        return $branchId ? Branch::whereKey($branchId)->value('ownership_type') : null;
+    }
+
+    /**
+     * Baris daftar harga (film_roll_prices) untuk film pool ini. Daftar harga yang sama dipakai
+     * katalog harga gedung; roll mobil dicocokkan lewat nama film.
+     */
+    public function rollPriceRowFor(FilmStockPool $pool): ?FilmRollPrice
     {
         if ($pool->category_product_building_id) {
-            return BranchRollPrice::where('category_product_building_id', $pool->category_product_building_id)->first();
+            return FilmRollPrice::where('category_product_building_id', $pool->category_product_building_id)->first();
         }
 
-        if ($pool->category_product_id) {
-            return BranchRollPrice::where('category_product_id', $pool->category_product_id)->first();
+        $name = $pool->category_product_id
+            ? CategoryProduct::whereKey($pool->category_product_id)->value('name')
+            : null;
+        $name = strtoupper(trim((string) ($name ?: $pool->film_type)));
+
+        $categoryId = CategoryProductBuilding::whereRaw('UPPER(TRIM(name)) = ?', [$name])->value('id');
+
+        return $categoryId ? FilmRollPrice::where('category_product_building_id', $categoryId)->first() : null;
+    }
+
+    /** Harga per roll menurut kategori cabang pembeli (franchise / non_franchise); null bila belum diatur. */
+    public function priceFor(FilmStockPool $pool, ?string $ownershipType): ?array
+    {
+        if (!$ownershipType) {
+            return null;
         }
 
-        return null;
+        $row = $this->rollPriceRowFor($pool);
+        $price = $row ? $row->priceFor($ownershipType) : 0.0;
+
+        // Harga 0 berarti belum diisi; jangan menjual roll gratis.
+        return $price > 0 ? ['price' => $price, 'unit' => $row->unit ?: 'roll'] : null;
     }
 
     /** Pool milik cabang yang masih punya roll utuh di gudang, lengkap dengan jumlah roll dan harga. */
-    public function availablePools(int $branchId): Collection
+    public function availablePools(int $branchId, ?string $buyerOwnership = null): Collection
     {
         return FilmStockPool::where('branch_id', $branchId)
             ->orderBy('film_type')->orderBy('darkness_code')
             ->get()
-            ->map(function (FilmStockPool $pool) {
+            ->map(function (FilmStockPool $pool) use ($buyerOwnership) {
                 $pool->available_rolls = FilmRollEntry::where('film_stock_pool_id', $pool->id)
                     ->where('branch_id', $pool->branch_id)
                     ->where('status', 'in_warehouse')
                     ->count();
-                $price = $this->priceFor($pool);
-                $pool->roll_price = $price ? (float) $price->price : null;
-                $pool->roll_unit = $price->unit ?? 'roll';
+                $price = $this->priceFor($pool, $buyerOwnership);
+                $pool->roll_price = $price ? $price['price'] : null;
+                $pool->roll_unit = $price['unit'] ?? 'roll';
 
                 return $pool;
             })
@@ -70,13 +100,20 @@ class BranchRollSaleService
             throw ValidationException::withMessages(['to_branch_id' => 'Cabang pembeli harus berbeda dari cabang penjual.']);
         }
 
-        return DB::transaction(function () use ($data, $userId) {
+        $buyerOwnership = $this->ownershipOf((int) $data['to_branch_id']);
+
+        if (!$buyerOwnership) {
+            throw ValidationException::withMessages(['to_branch_id' => 'Kategori cabang pembeli (franchise / non-franchise) belum diatur. Atur di menu Cabang.']);
+        }
+
+        return DB::transaction(function () use ($data, $userId, $buyerOwnership) {
             $number = $this->docNumbers->generate('branch_roll_invoices', 'invoice_number', 'BRINV');
 
             $invoice = BranchRollInvoice::create([
                 'invoice_number' => $number,
                 'from_branch_id' => $data['from_branch_id'],
                 'to_branch_id'   => $data['to_branch_id'],
+                'buyer_ownership_type' => $buyerOwnership,
                 'invoice_date'   => $data['invoice_date'],
                 'due_date'       => $data['due_date'] ?? null,
                 'delivery_status' => 'sent',
@@ -97,10 +134,11 @@ class BranchRollSaleService
 
                 $qty = (int) $row['qty'];
                 $label = trim("{$pool->film_type} {$pool->darkness_code}");
-                $price = $this->priceFor($pool);
+                $price = $this->priceFor($pool, $buyerOwnership);
 
                 if (!$price) {
-                    throw ValidationException::withMessages(['items' => "Harga roll antar cabang untuk {$pool->film_type} belum diatur."]);
+                    $ownLabel = Branch::OWNERSHIP_TYPES[$buyerOwnership] ?? $buyerOwnership;
+                    throw ValidationException::withMessages(['items' => "Harga roll {$pool->film_type} untuk kategori {$ownLabel} belum diatur."]);
                 }
 
                 $entries = FilmRollEntry::where('film_stock_pool_id', $pool->id)
@@ -117,7 +155,7 @@ class BranchRollSaleService
                     ]);
                 }
 
-                $unitPrice = (float) $price->price;
+                $unitPrice = (float) $price['price'];
                 $lineTotal = $unitPrice * $qty;
                 $total += $lineTotal;
 
@@ -126,7 +164,7 @@ class BranchRollSaleService
                     'film_stock_pool_id'     => $pool->id,
                     'item_name'              => $label,
                     'qty'                    => $qty,
-                    'unit'                   => $price->unit ?: 'roll',
+                    'unit'                   => $price['unit'],
                     'unit_price'             => $unitPrice,
                     'total_price'            => $lineTotal,
                 ]);

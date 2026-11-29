@@ -11,6 +11,7 @@ class KasbonController extends Controller
     public function index(Request $request)
     {
         $employee = $request->user()->employee;
+        abort_if($request->user()->hasRole('superadmin'), 403, 'Superadmin tidak memiliki kasbon pribadi.');
         abort_unless($employee, 403, 'Akun ini tidak terhubung ke data karyawan.');
 
         $kasbons = Kasbon::where('employee_id', $employee->id)
@@ -23,6 +24,7 @@ class KasbonController extends Controller
     public function create(Request $request)
     {
         $employee = $request->user()->employee;
+        abort_if($request->user()->hasRole('superadmin'), 403, 'Superadmin tidak memiliki kasbon pribadi.');
         abort_unless($employee, 403, 'Akun ini tidak terhubung ke data karyawan.');
 
         return view('my-kasbon.create', compact('employee'));
@@ -31,6 +33,7 @@ class KasbonController extends Controller
     public function store(Request $request)
     {
         $employee = $request->user()->employee;
+        abort_if($request->user()->hasRole('superadmin'), 403, 'Superadmin tidak memiliki kasbon pribadi.');
         abort_unless($employee, 403, 'Akun ini tidak terhubung ke data karyawan.');
 
         $data = $request->validate([

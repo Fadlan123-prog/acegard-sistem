@@ -45,6 +45,11 @@ class InvoiceBuilding extends Model
         return 1;
     }
 
+    public function payments()
+    {
+        return $this->morphMany(InvoicePayment::class, 'payable')->orderBy('paid_at');
+    }
+
     public function customer()
     {
         return $this->belongsTo(CustomerBuilding::class, 'customer_building_id');

@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Branch;
 use App\Models\BranchRollInvoice;
-use App\Models\BranchRollPrice;
+use App\Models\FilmRollPrice;
 use App\Models\FilmRollEntry;
 use App\Models\FilmStockPool;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -19,13 +19,14 @@ class BranchRollInvoiceTest extends TestCase
     private Branch $buyer;
     private FilmStockPool $pool;
     private int $categoryId;
+    private int $buildingCategoryId;
 
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->seller = Branch::factory()->create();
-        $this->buyer = Branch::factory()->create();
+        $this->buyer = Branch::factory()->create(['ownership_type' => 'franchise']);
 
         $this->categoryId = DB::table('category_products')->insertGetId(['name' => 'ARMOR', 'duration' => 5, 'created_at' => now(), 'updated_at' => now()]);
         $productId = DB::table('products')->insertGetId(['name' => 'A40', 'category_id' => $this->categoryId, 'created_at' => now(), 'updated_at' => now()]);
@@ -53,7 +54,9 @@ class BranchRollInvoiceTest extends TestCase
             ]);
         }
 
-        BranchRollPrice::create(['category_product_id' => $this->categoryId, 'price' => 2500000, 'unit' => 'roll']);
+        // Daftar harga dikunci ke katalog gedung, roll mobil dicocokkan lewat nama film.
+        $this->buildingCategoryId = DB::table('category_product_building')->insertGetId(['name' => 'ARMOR', 'duration' => 5, 'created_at' => now(), 'updated_at' => now()]);
+        FilmRollPrice::create(['category_product_building_id' => $this->buildingCategoryId, 'price_franchise' => 2500000, 'price_non_franchise' => 2000000, 'unit' => 'roll']);
     }
 
     private function as(string $role, Branch $branch)
@@ -106,7 +109,7 @@ class BranchRollInvoiceTest extends TestCase
         $this->assertSame(0, BranchRollInvoice::count());
         $this->assertSame(0, FilmRollEntry::where('status', 'in_transit')->count());
 
-        BranchRollPrice::query()->delete();
+        FilmRollPrice::query()->update(['price_franchise' => 0]);
         $this->as('admin', $this->seller)->post(route('branch-roll-invoices.store'), $this->payload(1))->assertSessionHasErrors('items');
         $this->assertSame(0, BranchRollInvoice::count());
     }
@@ -211,7 +214,7 @@ class BranchRollInvoiceTest extends TestCase
 
     public function test_pilihan_stok_hanya_milik_cabang_sendiri(): void
     {
-        $this->as('admin', $this->seller)->getJson(route('branch-roll-invoices.pools'))->assertOk()->assertJsonCount(1)->assertJsonPath('0.available', 3)->assertJsonPath('0.price', 2500000);
+        $this->as('admin', $this->seller)->getJson(route('branch-roll-invoices.pools', ['to_branch_id' => $this->buyer->id]))->assertOk()->assertJsonCount(1)->assertJsonPath('0.available', 3)->assertJsonPath('0.price', 2500000);
         $this->as('admin', $this->buyer)->getJson(route('branch-roll-invoices.pools', ['branch_id' => $this->seller->id]))->assertForbidden();
         $this->as('admin', $this->buyer)->getJson(route('branch-roll-invoices.pools'))->assertOk()->assertJsonCount(0);
     }
@@ -224,24 +227,91 @@ class BranchRollInvoiceTest extends TestCase
 
     public function test_harga_roll_hanya_bisa_diatur_owner_superadmin_finance(): void
     {
+        $id = $this->buildingCategoryId;
         $this->as('admin', $this->seller)->get(route('branch-roll-prices.index'))->assertForbidden();
-        $this->as('admin', $this->seller)->put(route('branch-roll-prices.update'), ['car' => [$this->categoryId => 1]])->assertForbidden();
+        $this->as('admin', $this->seller)->put(route('branch-roll-prices.update'), ['prices' => [$id => ['franchise' => 1]]])->assertForbidden();
 
-        $this->as('owner', $this->seller)->get(route('branch-roll-prices.index'))->assertOk()->assertSee('ARMOR');
-        $this->as('finance', $this->seller)->put(route('branch-roll-prices.update'), ['car' => [$this->categoryId => 3100000]])->assertSessionHasNoErrors();
-        $this->assertEquals(3100000, (float) BranchRollPrice::where('category_product_id', $this->categoryId)->value('price'));
+        $this->as('owner', $this->seller)->get(route('branch-roll-prices.index'))->assertOk()->assertSee('ARMOR')->assertSee('Franchise')->assertSee('Non-Franchise');
+        $this->as('finance', $this->seller)->put(route('branch-roll-prices.update'), ['prices' => [$id => ['franchise' => 3100000, 'non_franchise' => 3500000]]])->assertSessionHasNoErrors();
+        $row = FilmRollPrice::where('category_product_building_id', $id)->first();
+        $this->assertEquals(3100000, (float) $row->price_franchise);
+        $this->assertEquals(3500000, (float) $row->price_non_franchise);
 
-        // Harga dikosongkan = tidak bisa dijual lagi
-        $this->as('owner', $this->seller)->put(route('branch-roll-prices.update'), ['car' => [$this->categoryId => '']]);
-        $this->assertSame(0, BranchRollPrice::count());
+        // Harga dikosongkan = 0 = tidak bisa dijual lagi (baris tetap ada karena dirujuk Invoice Mitra)
+        $this->as('owner', $this->seller)->put(route('branch-roll-prices.update'), ['prices' => [$id => ['franchise' => '', 'non_franchise' => '']]]);
+        $this->assertEquals(0, (float) FilmRollPrice::where('category_product_building_id', $id)->value('price_franchise'));
+        $this->as('admin', $this->seller)->post(route('branch-roll-invoices.store'), $this->payload(1))->assertSessionHasErrors('items');
     }
 
     public function test_harga_invoice_lama_tidak_berubah_saat_harga_diganti(): void
     {
         $invoice = $this->createInvoice(1);
 
-        $this->as('owner', $this->seller)->put(route('branch-roll-prices.update'), ['car' => [$this->categoryId => 9000000]]);
+        $this->as('owner', $this->seller)->put(route('branch-roll-prices.update'), ['prices' => [$this->buildingCategoryId => ['franchise' => 9000000]]]);
 
         $this->assertEquals(2500000, (float) $invoice->fresh()->total_amount);
+    }
+
+    public function test_harga_mengikuti_kategori_cabang_pembeli(): void
+    {
+        foreach (['franchise' => 2500000, 'non_franchise' => 2000000] as $type => $price) {
+            BranchRollInvoice::query()->delete();
+            FilmRollEntry::query()->update(['status' => 'in_warehouse']);
+            $this->buyer->update(['ownership_type' => $type]);
+
+            $invoice = $this->createInvoice(1);
+
+            $this->assertEquals($price, (float) $invoice->total_amount, $type);
+            $this->assertSame($type, $invoice->buyer_ownership_type);
+        }
+    }
+
+    public function test_pembeli_tanpa_kategori_cabang_ditolak(): void
+    {
+        $this->buyer->update(['ownership_type' => null]);
+
+        $this->as('admin', $this->seller)->post(route('branch-roll-invoices.store'), $this->payload(1))->assertSessionHasErrors('to_branch_id');
+        $this->assertSame(0, BranchRollInvoice::count());
+        $this->assertSame(0, FilmRollEntry::where('status', 'in_transit')->count());
+    }
+
+    public function test_harga_kategori_yang_belum_diatur_menolak_walau_kategori_lain_ada(): void
+    {
+        FilmRollPrice::query()->update(['price_non_franchise' => 0]);
+        $this->buyer->update(['ownership_type' => 'non_franchise']);
+
+        $this->as('admin', $this->seller)->post(route('branch-roll-invoices.store'), $this->payload(1))->assertSessionHasErrors('items');
+        $this->assertSame(0, BranchRollInvoice::count());
+    }
+
+    public function test_endpoint_pools_menampilkan_harga_sesuai_pembeli(): void
+    {
+        $own = Branch::factory()->create(['ownership_type' => 'non_franchise']);
+
+        $this->as('admin', $this->seller)->getJson(route('branch-roll-invoices.pools', ['to_branch_id' => $this->buyer->id]))
+            ->assertOk()->assertJsonPath('0.price', 2500000);
+        $this->as('admin', $this->seller)->getJson(route('branch-roll-invoices.pools', ['to_branch_id' => $own->id]))
+            ->assertOk()->assertJsonPath('0.price', 2000000);
+    }
+
+    public function test_satu_daftar_harga_berlaku_untuk_roll_mobil_dan_gedung(): void
+    {
+        $buildingPool = FilmStockPool::create([
+            'branch_id' => $this->seller->id, 'category_product_building_id' => $this->buildingCategoryId,
+            'film_type' => 'ARMOR', 'darkness_code' => 'B40', 'usage_for' => 'building', 'width_meter' => 1.5,
+            'total_received_length_meter' => 30, 'total_used_length_meter' => 0, 'remaining_length_meter' => 30, 'remaining_area_meter' => 45,
+        ]);
+        $service = app(\App\Services\BranchRollSaleService::class);
+
+        $this->assertSame(2500000.0, $service->priceFor($this->pool, 'franchise')['price']);
+        $this->assertSame(2500000.0, $service->priceFor($buildingPool, 'franchise')['price']);
+    }
+
+    public function test_halaman_harga_menandai_film_hanya_gedung(): void
+    {
+        DB::table('category_product_building')->insert(['name' => 'FLEX ONE WAY', 'duration' => 5, 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->as('owner', $this->seller)->get(route('branch-roll-prices.index'))
+            ->assertOk()->assertSee('FLEX ONE WAY')->assertSee('Hanya gedung');
     }
 }
