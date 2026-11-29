@@ -366,7 +366,9 @@ class UserController extends Controller
 
                 'password' => [
                     $user ? 'nullable' : 'required',
-                    'string', 'min:6', 'confirmed',
+                    'string', 'max:64', 'confirmed',
+                    \Illuminate\Validation\Rules\Password::min((int) config('password_setup.min_length', 10))
+                        ->letters()->mixedCase()->numbers(),
                 ],
 
                 'current_password' => $requireCurrentPassword

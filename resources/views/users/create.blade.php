@@ -46,7 +46,7 @@
                     <input type="password"
                            name="password"
                            class="form-control @error('password') is-invalid @enderror"
-                           placeholder="Minimal 6 karakter"
+                           placeholder="Min. 10 karakter, huruf besar, kecil, dan angka"
                            required>
                 </x-ui.form-field>
             </div>
