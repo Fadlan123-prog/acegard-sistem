@@ -5,13 +5,10 @@
     $product = $isPpf ? 'ACEGARD PPF' : 'ACEGARD Nano Ceramic Film';
 @endphp
 <div class="pgbreak"></div>
-<table>
-    <tr>
-        <td><img src="{{ Doc::logoPath() }}" alt="ACEGARD" style="width: 90px;"></td>
-        <td class="r"><div class="b" style="font-size: 14px; letter-spacing: 1px;">SYARAT &amp; KETENTUAN</div><div class="muted">{{ $invoice->invoice_number }}</div></td>
-    </tr>
-</table>
-<div class="hdline"></div>
+{{-- Header sama dengan halaman 1 --}}
+@include('invoice.doc._header', ['cardNumber' => $cardNumber ?? null, 'title' => $title ?? 'INVOICE'])
+
+<div class="tcTitle">SYARAT &amp; KETENTUAN</div>
 
 <div class="tc">
     <p style="margin-top: 12px;">Dengan melakukan pembayaran atas invoice ini, pelanggan menyatakan telah membaca dan menyetujui syarat dan ketentuan berikut.</p>

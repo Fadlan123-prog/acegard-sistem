@@ -295,4 +295,23 @@ class DownPaymentFlowTest extends TestCase
         $walkIn = $this->createCarInvoice(0, 3000000);
         $this->actingAs($admin)->get(route('invoice.show', $walkIn->id))->assertOk()->assertDontSee('Alur Uang Muka');
     }
+
+    public function test_detail_page_preview_uses_the_new_invoice_design_and_switches_between_documents(): void
+    {
+        $invoice = $this->createCarInvoice(1500000);
+        $admin = $this->admin();
+        $this->payDp($invoice);
+
+        $page = $this->actingAs($admin)->get(route('invoice.show', $invoice->id))->assertOk();
+        $page->assertSee('srcdoc=', false)->assertSee('Ditagihkan kepada')->assertSee('INVOICE UANG MUKA')
+            ->assertDontSee('CUSTOMER PERSONAL DATA')->assertDontSee('Please transfer in IDR')
+            ->assertSee('Invoice Utama (belum terbit)');
+
+        $invoice->update(['work_status' => 'completed']);
+        $this->actingAs($admin)->post(route('invoice-dp.issue-final', ['car', $invoice->id]));
+
+        $this->actingAs($admin)->get(route('invoice.show', $invoice->id))->assertOk()
+            ->assertSee('Mengacu pada invoice uang muka')->assertDontSee('Invoice Utama (belum terbit)');
+        $this->actingAs($admin)->get(route('invoice.show', [$invoice->id, 'pratinjau' => 'dp']))->assertOk()->assertSee('INVOICE UANG MUKA');
+    }
 }

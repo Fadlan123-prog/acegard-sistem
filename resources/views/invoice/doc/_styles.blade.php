@@ -42,10 +42,14 @@
     .seal .blank { height: 22px; }
     .seal .name { font-weight: bold; font-size: 11px; }
     .seal .dig { font-size: 8.5px; color: #155eef; }
+    .tcTitle { margin-top: 14px; font-size: 13px; font-weight: bold; letter-spacing: 1.5px; }
     .tc h4 { margin: 12px 0 3px; font-size: 11px; }
     .tc p.sub { font-weight: bold; margin: 5px 0 1px; }
     .tc ol { margin: 0; padding-left: 16px; }
     .tc li { margin-bottom: 2px; color: #2a303c; }
     .tc .small { font-size: 9.5px; color: #4b5565; }
     .pgbreak { page-break-before: always; }
+    /* Pratinjau di browser (iframe): lembar putih selebar A4, halaman dipisah garis */
+    body.web { max-width: 794px; margin: 0 auto; padding: 28px 34px 36px; background: #ffffff; }
+    body.web .pgbreak { border-top: 1px dashed #c4cad6; margin: 34px -34px 28px; }
 </style>

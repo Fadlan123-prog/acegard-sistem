@@ -5,7 +5,7 @@
     <title>{{ $invoice->invoice_number }}</title>
     @include('invoice.doc._styles')
 </head>
-<body>
+<body class="{{ ($web ?? false) ? 'web' : '' }}">
 @php
     use App\Support\InvoiceDocument as Doc;
     $totalMeters = $customer->products->sum('meters');
@@ -59,6 +59,6 @@
 
 @include('invoice.doc._payment')
 @include('invoice.doc._close')
-@include('invoice.doc._terms', ['type' => 'building'])
+@include('invoice.doc._terms', ['type' => 'building', 'cardNumber' => $customer->card_number])
 </body>
 </html>

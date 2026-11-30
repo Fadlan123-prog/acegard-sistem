@@ -8,7 +8,7 @@
 <table>
     <tr>
         <td style="width: 58%;">
-            <img class="logo" src="{{ Doc::logoPath() }}" alt="ACEGARD">
+            <img class="logo" src="{{ Doc::logoPath($web ?? false) }}" alt="ACEGARD">
             <div class="muted" style="margin-top: 6px; font-size: 9.5px; max-width: 260px;">{{ Doc::address($branch ?? null) }}</div>
         </td>
         <td class="r">

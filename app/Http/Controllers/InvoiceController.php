@@ -167,7 +167,17 @@ class InvoiceController extends Controller
 
         $customer = $invoice->customer;
 
-        return view('invoice.show', compact('invoice', 'customer'));
+        // Pratinjau memakai template PDF yang sama, jadi tampilannya selalu identik dengan PDF.
+        $previewMode = \App\Support\InvoiceDocument::mode($invoice, request('pratinjau'));
+        $previewHtml = view('invoice.pdf', [
+            'invoice'  => $invoice,
+            'customer' => $customer,
+            'branch'   => $customer->branch,
+            'mode'     => $previewMode,
+            'web'      => true,
+        ])->render();
+
+        return view('invoice.show', compact('invoice', 'customer', 'previewMode', 'previewHtml'));
     }
 
     public function edit(Invoice $invoice)

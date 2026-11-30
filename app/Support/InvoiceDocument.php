@@ -137,16 +137,21 @@ class InvoiceDocument
         return $rows;
     }
 
-    public static function logoPath(): string
+    /** Logo untuk PDF (path berkas) atau untuk pratinjau di browser ($web = true: URL). */
+    public static function logoPath(bool $web = false): string
     {
-        return public_path(config('invoice.logo_path'));
+        return $web ? asset(config('invoice.logo_path')) : public_path(config('invoice.logo_path'));
     }
 
-    /** Path berkas tanda tangan digital bila sudah diunggah, selain itu null. */
-    public static function signaturePath(): ?string
+    /** Berkas tanda tangan digital bila sudah diunggah, selain itu null. */
+    public static function signaturePath(bool $web = false): ?string
     {
-        $path = public_path(config('invoice.signature_path'));
+        $relative = config('invoice.signature_path');
 
-        return is_file($path) ? $path : null;
+        if (! is_file(public_path($relative))) {
+            return null;
+        }
+
+        return $web ? asset($relative) : public_path($relative);
     }
 }

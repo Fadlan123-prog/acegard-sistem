@@ -5,7 +5,7 @@
     <title>{{ $invoice->invoice_number }}</title>
     @include('invoice.doc._styles')
 </head>
-<body>
+<body class="{{ ($web ?? false) ? 'web' : '' }}">
 @php use App\Support\InvoiceDocument as Doc; @endphp
 @include('invoice.doc._header', ['cardNumber' => $customer->card_number])
 
@@ -53,6 +53,6 @@
 
 @include('invoice.doc._payment')
 @include('invoice.doc._close')
-@include('invoice.doc._terms', ['type' => 'car'])
+@include('invoice.doc._terms', ['type' => 'car', 'cardNumber' => $customer->card_number])
 </body>
 </html>
