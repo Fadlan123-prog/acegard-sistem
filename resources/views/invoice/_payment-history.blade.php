@@ -21,7 +21,7 @@
                     <td class="text-end">Rp{{ number_format($p->amount, 0, ',', '.') }}</td>
                     <td>{{ $methodLabels[$p->method] ?? '-' }}</td>
                     <td>{{ $p->receiver?->name ?? '-' }}</td>
-                    <td>{{ $p->notes }}</td>
+                    <td>{{ $p->kind === 'dp' ? 'Uang muka (DP)' . ($p->notes ? ' · ' . $p->notes : '') : $p->notes }}</td>
                     <td class="text-end">
                         @if($p->voided_at)
                             <span class="badge bg-secondary">Dibatalkan</span>

@@ -204,6 +204,7 @@
                            class="form-control @error('down_payment') is-invalid @enderror"
                            min="0"
                            value="{{ old('down_payment', 0) }}">
+                    <div class="form-text">Isi DP untuk membuat Invoice Uang Muka lebih dulu: DP harus lunas sebelum pengerjaan dimulai. Isi 0 untuk pelanggan dadakan tanpa DP.</div>
 
                     @error('down_payment')
                         <div class="invalid-feedback">

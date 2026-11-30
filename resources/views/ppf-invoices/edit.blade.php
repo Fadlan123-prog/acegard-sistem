@@ -80,8 +80,12 @@
 
       <div class="col-md-4">
         <label class="form-label">Down Payment</label>
-        <input type="number" name="downpayment" class="form-control" min="0"
-               value="{{ old('downpayment', $invoice->downpayment) }}">
+        <input type="number" name="downpayment" class="form-control" min="{{ $invoice->usesDpFlow() ? 1 : 0 }}"
+               value="{{ old('downpayment', $invoice->downpayment) }}"
+               @if($invoice->usesDpFlow() && $invoice->isDpPaid()) readonly @endif>
+        @if($invoice->usesDpFlow())
+          <div class="form-text">{{ $invoice->usesDpFlow() ? ($invoice->isDpPaid() ? 'Harga, diskon, dan uang muka sudah disepakati dan terkunci karena uang muka lunas.' : 'Invoice uang muka: DP harus lebih dari 0.') : '' }}</div>
+        @endif
       </div>
 
       <div class="col-md-12">

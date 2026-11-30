@@ -12,7 +12,10 @@ use Illuminate\Http\Request;
 
 class PpfInvoiceController extends Controller
 {
-    public function __construct(private CommissionService $commissionService) {}
+    public function __construct(
+        private CommissionService $commissionService,
+        private \App\Services\InvoicePaymentService $payments,
+    ) {}
 
     private function authorizeBranch(?int $branchId): void
     {
@@ -64,6 +67,13 @@ class PpfInvoiceController extends Controller
         if ($remaining <= 0 && $total > 0) $status = 'paid';
         elseif ($downpayment > 0 && $remaining > 0) $status = 'partial';
 
+        // DP lebih dari 0: alur Invoice Uang Muka. DP baru dianggap masuk saat dibayar, jadi sisa tagihan masih penuh.
+        $dpFlow = $downpayment > 0;
+        if ($dpFlow) {
+            $remaining = $total;
+            $status    = 'unpaid';
+        }
+
         // Guard against accidental double-submit creating two invoices for the
         // same installation (same pattern as InvoiceController::store()).
         $recentDuplicate = PpfInvoice::where('customer_ppf_installation_id', $installation->id)
@@ -81,7 +91,7 @@ class PpfInvoiceController extends Controller
         $dateStr = now()->format('Ymd');
 
         // Nomor = MAX+1 (aman setelah invoice dihapus) dan diulang bila dua admin menyimpan bersamaan.
-        $invoice = $docs->retryOnDuplicate(function () use ($docs, $dateStr, $installation, $price, $discount, $downpayment, $total, $remaining, $status, $data) {
+        $invoice = $docs->retryOnDuplicate(function () use ($docs, $dateStr, $installation, $price, $discount, $downpayment, $total, $remaining, $status, $data, $dpFlow) {
             return PpfInvoice::create([
                 'branch_id' => $installation->branch_id,
                 'customer_ppf_id' => $installation->customer_ppf_id,
@@ -96,11 +106,14 @@ class PpfInvoiceController extends Controller
                 'remaining_payment' => $remaining,
                 'status' => $status,
                 'notes' => $data['notes'] ?? null,
+                'dp_number' => $dpFlow ? $docs->nextSequential('ppf_invoices', 'dp_number', "DPP-$dateStr-") : null,
             ]);
         });
 
         return redirect()->route('ppf-invoices.show', $invoice->id)
-            ->with('success', 'Invoice PPF berhasil dibuat.');
+            ->with('success', $dpFlow
+                ? 'Invoice uang muka dibuat. Catat pembayaran uang muka sebelum pengerjaan dimulai.'
+                : 'Invoice PPF berhasil dibuat.');
     }
 
     public function show($id)
@@ -157,6 +170,22 @@ class PpfInvoiceController extends Controller
         $total      = max(0, $price - $discount);
         $remaining  = max(0, $total - $downpay);
 
+        if ($invoice->usesDpFlow()) {
+            if ($invoice->isDpPaid() && ($price !== (int) $invoice->price || $discount !== (int) $invoice->discount || $downpay !== (int) $invoice->downpayment)) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'price' => 'Harga, diskon, dan uang muka sudah disepakati dan tidak bisa diubah setelah uang muka lunas.',
+                ]);
+            }
+            if ($downpay < 1) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['downpayment' => 'Invoice uang muka harus memiliki DP lebih dari 0.']);
+            }
+            // Pada alur DP, uang muka baru dihitung setelah dibayar, bukan dikurangkan otomatis.
+            $paid       = $this->payments->paidTotal($invoice);
+            $remaining  = max(0, $total - $paid);
+            $data['status'] = $data['status'] === 'void' ? 'void'
+                : ($remaining === 0 && $invoice->isFinalIssued() ? 'paid' : ($paid > 0 ? 'partial' : 'unpaid'));
+        }
+
         if ($data['status'] === 'paid' && $remaining > 0) {
             throw \Illuminate\Validation\ValidationException::withMessages(['status' => 'Status Lunas hanya boleh bila DP sudah menutup total harga.']);
         }
@@ -188,6 +217,10 @@ class PpfInvoiceController extends Controller
     {
         $invoice = \App\Models\PpfInvoice::findOrFail($id);
         $this->authorizeBranch($invoice->branch_id);
+
+        if ($invoice->payments()->whereNull('voided_at')->exists()) {
+            return back()->with('error', 'Invoice yang sudah menerima pembayaran tidak bisa dihapus. Batalkan pembayarannya dulu bila salah catat.');
+        }
 
         // Komisi yang sudah dibayar / masuk pencairan membuat invoice tidak boleh dihapus.
         $locked = DB::table('commissions')->where('ppf_invoice_id', $invoice->id)
@@ -247,6 +280,8 @@ class PpfInvoiceController extends Controller
             'dompdf.isRemoteEnabled' => true,
         ]);
 
+        $mode = \App\Support\InvoiceDocument::mode($invoice, request('dokumen'));
+
         $pdf = Pdf::setPaper('A4', 'portrait')
             ->setOptions([
                 'chroot'          => $publicPath,
@@ -257,9 +292,12 @@ class PpfInvoiceController extends Controller
                 'customer'     => $customer,
                 'installation' => $invoice->installation,
                 'branch'       => $branch,
+                'mode'         => $mode,
             ]);
 
-        return $pdf->stream('ppf-invoice-'.$invoice->invoice_number.'.pdf');
+        return $pdf->stream($mode === 'dp'
+            ? 'invoice-uang-muka-' . $invoice->dp_number . '.pdf'
+            : 'ppf-invoice-' . $invoice->invoice_number . '.pdf');
     }
 
     public function releaseCommission(PpfInvoice $invoice)

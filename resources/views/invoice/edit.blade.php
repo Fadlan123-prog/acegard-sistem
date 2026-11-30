@@ -109,8 +109,12 @@
           <input type="number"
                  name="downpayment"
                  class="form-control"
-                 min="0"
-                 value="{{ old('downpayment', $invoice->downpayment ?? 0) }}">
+                 min="{{ $invoice->usesDpFlow() ? 1 : 0 }}"
+                 value="{{ old('downpayment', $invoice->downpayment ?? 0) }}"
+                 @if($invoice->usesDpFlow() && $invoice->isDpPaid()) readonly @endif>
+          @if($invoice->usesDpFlow())
+            <div class="form-text">{{ $invoice->isDpPaid() ? 'Harga, diskon, dan uang muka sudah disepakati dan terkunci karena uang muka lunas.' : 'Invoice uang muka: DP harus lebih dari 0.' }}</div>
+          @endif
         </x-ui.form-field>
       </div>
     </div>

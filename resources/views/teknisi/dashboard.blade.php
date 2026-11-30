@@ -235,7 +235,11 @@
                 </div>
             </div>
 
-            @if ($isTeknisi)
+            @if ($isTeknisi && $invoice?->usesDpFlow() && ! $invoice->isDpPaid())
+                <div class="mt-2"><div class="alert alert-warning small mb-0 py-2">
+                            <iconify-icon icon="mdi:clock-alert-outline" class="me-1"></iconify-icon>Menunggu uang muka lunas. Pengerjaan belum bisa dimulai.
+                        </div></div>
+            @elseif ($isTeknisi)
                 <div class="d-flex gap-2 mt-2">
                     @if (!$isAccepted)
                         <form action="{{ route('teknisi.job.accept', $job->id) }}" method="POST" class="flex-fill">

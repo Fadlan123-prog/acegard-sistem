@@ -211,7 +211,11 @@
         </x-ui.card>
 
         {{-- Action buttons --}}
-        @if ($isTeknisi && in_array($workStatus, ['pending', 'accepted']))
+        @if ($isTeknisi && in_array($workStatus, ['pending', 'accepted']) && $invoice?->usesDpFlow() && ! $invoice->isDpPaid())
+        <div class="alert alert-warning small mb-0 py-2">
+                            <iconify-icon icon="mdi:clock-alert-outline" class="me-1"></iconify-icon>Menunggu uang muka lunas. Pengerjaan belum bisa dimulai.
+                        </div>
+        @elseif ($isTeknisi && in_array($workStatus, ['pending', 'accepted']))
         <div class="d-flex gap-2">
             @if ($workStatus === 'pending')
                 <form action="{{ route('teknisi.job.accept', $customer->id) }}" method="POST" class="flex-fill">

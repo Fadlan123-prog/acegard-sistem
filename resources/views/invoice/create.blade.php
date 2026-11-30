@@ -59,6 +59,7 @@
       <div class="col-md-4 mb-3">
         <x-ui.form-field label="Uang Muka (Downpayment)" name="downpayment">
           <input type="number" name="downpayment" class="form-control" min="0" value="{{ old('downpayment', 0) }}">
+          <div class="form-text">Isi DP untuk membuat Invoice Uang Muka lebih dulu: DP harus lunas sebelum pengerjaan dimulai. Isi 0 untuk pelanggan dadakan tanpa DP, maka invoice langsung dibuat tanpa uang muka.</div>
         </x-ui.form-field>
       </div>
     </div>

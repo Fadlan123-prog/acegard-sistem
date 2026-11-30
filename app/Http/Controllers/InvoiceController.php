@@ -73,6 +73,14 @@ class InvoiceController extends Controller
         $totalPrice       = $priceCalc['total_price'];
         $remainingPayment = $priceCalc['remaining_payment'];
 
+        // DP lebih dari 0: alur Invoice Uang Muka. DP baru dianggap masuk saat dibayar, jadi sisa tagihan masih penuh.
+        // DP 0 (pelanggan dadakan): alur langsung seperti biasa.
+        $dpFlow = $downpayment > 0;
+        if ($dpFlow) {
+            $remainingPayment = $totalPrice;
+            $data['status']   = 'unpaid';
+        }
+
         if ($data['status'] === 'paid' && $priceCalc['remaining_payment'] > 0) {
             throw \Illuminate\Validation\ValidationException::withMessages([
                 'status' => 'Status Lunas hanya boleh bila DP sudah menutup total harga.',
@@ -99,6 +107,8 @@ class InvoiceController extends Controller
             ? $data['invoice_number']
             : $this->docNumbers->generate('invoices', 'invoice_number', 'INV');
 
+        $dpNumber = $dpFlow ? $this->docNumbers->generate('invoices', 'dp_number', 'DPI') : null;
+
         DB::beginTransaction();
 
         try {
@@ -113,13 +123,16 @@ class InvoiceController extends Controller
                 'total_price'       => $totalPrice,
                 'remaining_payment' => $remainingPayment,
                 'status'            => $data['status'],
+                'dp_number'         => $dpNumber,
             ]);
 
             DB::commit();
 
             return redirect()
                 ->route('invoice.show', $invoice->id)
-                ->with('success', 'Invoice berhasil disimpan. Catat pelunasan lalu rilis komisi.');
+                ->with('success', $dpFlow
+                    ? 'Invoice uang muka dibuat. Catat pembayaran uang muka sebelum pengerjaan dimulai.'
+                    : 'Invoice berhasil disimpan. Catat pelunasan lalu rilis komisi.');
 
         } catch (\Throwable $e) {
             DB::rollBack();
@@ -220,6 +233,28 @@ class InvoiceController extends Controller
             $data['status'] = 'partial';
         }
 
+        if ($invoice->usesDpFlow()) {
+            if ($invoice->isDpPaid() && (
+                (int) $price !== (int) $invoice->price
+                || (int) $discount !== (int) $invoice->discount
+                || (int) $downpayment !== (int) $invoice->downpayment
+            )) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'price' => 'Harga, diskon, dan uang muka sudah disepakati dan tidak bisa diubah setelah uang muka lunas.',
+                ]);
+            }
+            if ($downpayment < 1) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'downpayment' => 'Invoice uang muka harus memiliki DP lebih dari 0.',
+                ]);
+            }
+            // Pada alur DP, uang muka baru dihitung setelah dibayar, bukan dikurangkan otomatis.
+            $paid = $this->payments->paidTotal($invoice);
+            $priceCalc['remaining_payment'] = max(0, $totalPrice - $paid);
+            $remainingPayment = $priceCalc['remaining_payment'];
+            $data['status']   = $paid > 0 ? 'partial' : 'unpaid';
+        }
+
         if ($data['status'] === 'paid' && $priceCalc['remaining_payment'] > 0) {
             throw \Illuminate\Validation\ValidationException::withMessages([
                 'status' => 'Status Lunas hanya boleh bila DP sudah menutup total harga.',
@@ -270,6 +305,10 @@ class InvoiceController extends Controller
     public function recordPelunasan(Request $request, Invoice $invoice)
     {
         $this->authorizeBranchForInvoice($invoice);
+
+        if ($invoice->usesDpFlow() && ! $invoice->isFinalIssued()) {
+            return back()->with('error', 'Terbitkan invoice utama terlebih dahulu sebelum mencatat pelunasan.');
+        }
 
         $data = $request->validate([
             'payment_method' => ['nullable', 'in:cash,credit,transfer,tokopedia'],
@@ -537,6 +576,10 @@ class InvoiceController extends Controller
     {
         $this->authorizeBranchForInvoice($invoice);
 
+        if ($invoice->payments()->whereNull('voided_at')->exists()) {
+            return back()->with('error', 'Invoice yang sudah menerima pembayaran tidak bisa dihapus. Batalkan pembayarannya dulu bila salah catat.');
+        }
+
         if ($invoice->isStep2Done()) {
             return back()->with('error',
                 'Invoice yang sudah lunas tidak dapat dihapus. Gunakan fitur koreksi atau hubungi superadmin.');
@@ -594,6 +637,8 @@ class InvoiceController extends Controller
             'dompdf.isRemoteEnabled' => true,
         ]);
 
+        $mode = \App\Support\InvoiceDocument::mode($invoice, request('dokumen'));
+
         $pdf = Pdf::setPaper('A4', 'portrait')
             ->setOptions([
                 'chroot'          => $publicPath,
@@ -604,9 +649,12 @@ class InvoiceController extends Controller
                 'customer'        => $customer,
                 'customerProduct' => $customer->customerProducts,
                 'branch'          => $branch,
+                'mode'            => $mode,
             ]);
 
-        return $pdf->stream('invoice-' . $invoice->invoice_number . '.pdf');
+        return $pdf->stream($mode === 'dp'
+            ? 'invoice-uang-muka-' . $invoice->dp_number . '.pdf'
+            : 'invoice-' . $invoice->invoice_number . '.pdf');
     }
 
     private function authorizeBranchForCustomer(Customer $customer): void

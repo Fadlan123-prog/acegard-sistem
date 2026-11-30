@@ -59,6 +59,28 @@ class InvoiceDocument
         return $default;
     }
 
+    /** 'dp' = Invoice Uang Muka, 'final' = Invoice Utama. Alur DP menampilkan Invoice Uang Muka sampai invoice utama diterbitkan. */
+    public static function mode(Model $invoice, ?string $requested = null): string
+    {
+        if (! $invoice->usesDpFlow()) {
+            return 'final';
+        }
+
+        return ($requested === 'dp' || ! $invoice->isFinalIssued()) ? 'dp' : 'final';
+    }
+
+    /** @return array{key:string,label:string} status khusus Invoice Uang Muka */
+    public static function dpStatus(Model $invoice): array
+    {
+        if ($invoice->isDpPaid()) {
+            return ['key' => 'paid', 'label' => 'Uang muka lunas'];
+        }
+
+        return $invoice->dpPaidAmount() > 0
+            ? ['key' => 'partial', 'label' => 'Uang muka kurang']
+            : ['key' => 'unpaid', 'label' => 'Menunggu uang muka'];
+    }
+
     /** @return array{key:string,label:string} paid | partial | unpaid */
     public static function status(Model $invoice): array
     {
@@ -88,7 +110,8 @@ class InvoiceDocument
     public static function payments(Model $invoice): array
     {
         $rows = [];
-        $dp = (int) ($invoice->downpayment ?? $invoice->down_payment ?? 0);
+        // Alur DP: uang muka tercatat sebagai pembayaran sendiri, jadi tidak ada baris DP bawaan.
+        $dp = $invoice->usesDpFlow() ? 0 : (int) ($invoice->downpayment ?? $invoice->down_payment ?? 0);
 
         if ($dp > 0) {
             $rows[] = ['date' => $invoice->invoice_date, 'label' => 'Uang muka (DP)', 'method' => null, 'amount' => $dp];
@@ -98,7 +121,7 @@ class InvoiceDocument
         if (method_exists($invoice, 'payments')) {
             foreach ($invoice->payments()->whereNull('voided_at')->get() as $p) {
                 $recorded += (int) $p->amount;
-                $rows[] = ['date' => $p->paid_at, 'label' => $p->notes ?: 'Pembayaran', 'method' => $p->method, 'amount' => (int) $p->amount];
+                $rows[] = ['date' => $p->paid_at, 'label' => $p->kind === 'dp' ? 'Uang muka (DP)' : ($p->notes ?: 'Pembayaran'), 'method' => $p->method, 'amount' => (int) $p->amount];
             }
         }
 

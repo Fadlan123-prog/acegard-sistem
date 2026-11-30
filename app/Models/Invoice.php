@@ -2,16 +2,18 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasDownPaymentFlow;
 use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 class Invoice extends Model
 {
-    use Auditable, HasFactory;
+    use Auditable, HasFactory, HasDownPaymentFlow;
     protected $table = 'invoices';
 
     protected $fillable = [
+        'dp_number', 'dp_paid_at', 'final_issued_at', 'final_issued_by',
         'customer_id',
         'payment_method',
         'price',
@@ -41,6 +43,8 @@ class Invoice extends Model
     ];
 
     protected $casts = [
+        'dp_paid_at'      => 'datetime',
+        'final_issued_at' => 'datetime',
         'accepted_at'            => 'datetime',
         'completed_at'           => 'datetime',
         'paid_at'                => 'datetime',

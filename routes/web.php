@@ -432,6 +432,14 @@ Route::middleware(['auth', 'branch.access', 'role:superadmin|admin|owner|manager
     Route::post('/invoice-payments/{payment}/void', [\App\Http\Controllers\InvoicePaymentController::class, 'void'])
         ->name('invoice-payments.void');
 
+    // Alur Invoice Uang Muka lalu Invoice Utama (mobil, gedung, PPF)
+    Route::post('/invoice-dp/{type}/{id}/pay', [\App\Http\Controllers\InvoicePaymentController::class, 'payDp'])
+        ->whereIn('type', ['car', 'building', 'ppf'])->whereNumber('id')->name('invoice-dp.pay');
+    Route::post('/invoice-dp/{type}/{id}/issue-final', [\App\Http\Controllers\InvoicePaymentController::class, 'issueFinal'])
+        ->whereIn('type', ['car', 'building', 'ppf'])->whereNumber('id')->name('invoice-dp.issue-final');
+    Route::post('/ppf-invoices/{id}/pay', [\App\Http\Controllers\InvoicePaymentController::class, 'payPpf'])
+        ->whereNumber('id')->name('ppf-invoices.pay');
+
     // Invoice - Mobil
     Route::prefix('invoice')->name('invoice.')->controller(InvoiceController::class)->group(function () {
         Route::get('/create/{customer}', 'create')->name('create');

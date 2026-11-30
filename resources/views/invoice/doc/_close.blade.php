@@ -3,6 +3,9 @@
     <tr>
         <td style="width: 55%; padding-right: 20px;" class="note">
             Invoice ini diterbitkan secara elektronik dan sah tanpa tanda tangan basah. Dengan melakukan pembayaran, pelanggan menyetujui syarat dan ketentuan di halaman berikutnya.
+            @if(($mode ?? 'final') === 'dp')
+                <br><br><b>Pengerjaan dimulai setelah uang muka lunas.</b> Invoice utama diterbitkan setelah pekerjaan selesai, memuat data yang sama dan memperhitungkan uang muka yang sudah dibayar.
+            @endif
         </td>
         <td class="seal">
             <div class="muted">Hormat kami</div>

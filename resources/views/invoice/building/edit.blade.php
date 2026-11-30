@@ -199,8 +199,12 @@
                     <input type="number"
                            name="down_payment"
                            class="form-control @error('down_payment') is-invalid @enderror"
-                           min="0"
-                           value="{{ old('down_payment', $invoice->down_payment ?? 0) }}">
+                           min="{{ $invoice->usesDpFlow() ? 1 : 0 }}"
+                           value="{{ old('down_payment', $invoice->down_payment ?? 0) }}"
+                           @if($invoice->usesDpFlow() && $invoice->isDpPaid()) readonly @endif>
+                    @if($invoice->usesDpFlow())
+                        <div class="form-text">{{ $invoice->usesDpFlow() ? ($invoice->isDpPaid() ? 'Harga, diskon, dan uang muka sudah disepakati dan terkunci karena uang muka lunas.' : 'Invoice uang muka: DP harus lebih dari 0.') : '' }}</div>
+                    @endif
 
                     @error('down_payment')
                         <div class="invalid-feedback">

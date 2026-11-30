@@ -10,7 +10,7 @@ class InvoicePayment extends Model
     use Auditable;
 
     protected $fillable = [
-        'payable_type', 'payable_id', 'amount', 'method', 'paid_at',
+        'payable_type', 'payable_id', 'amount', 'kind', 'method', 'paid_at',
         'received_by', 'notes', 'voided_at', 'voided_by',
     ];
 

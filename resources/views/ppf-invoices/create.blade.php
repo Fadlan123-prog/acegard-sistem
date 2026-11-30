@@ -51,6 +51,7 @@
       <div class="col-md-4">
         <label class="form-label">Down Payment</label>
         <input type="number" name="downpayment" class="form-control" min="0" value="0">
+        <div class="form-text">Isi DP untuk membuat Invoice Uang Muka lebih dulu: DP harus lunas sebelum pengerjaan dimulai. Isi 0 untuk pelanggan dadakan tanpa DP.</div>
       </div>
 
       <div class="col-md-12">

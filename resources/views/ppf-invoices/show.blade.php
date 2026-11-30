@@ -39,6 +39,8 @@
       : '-';
 @endphp
 
+@include('invoice._dp-flow', ['invoice' => $invoice, 'type' => 'ppf'])
+
 <x-ui.card>
     @slot('header')
         <div class="d-flex justify-content-between align-items-center">

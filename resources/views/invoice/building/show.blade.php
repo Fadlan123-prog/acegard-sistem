@@ -13,6 +13,8 @@
     $stockDone = $invoice->isStockDeducted();
 @endphp
 
+@include('invoice._dp-flow', ['invoice' => $invoice, 'type' => 'building'])
+
 <x-ui.card class="mb-3">
 
     {{-- STEP BAR --}}
@@ -47,7 +49,12 @@
     </div>
 
     {{-- AKSI STEP 2 --}}
-    @if($s1 && !$s2)
+    @if($s1 && !$s2 && !$invoice->isFinalIssued())
+    <div class="border rounded-3 p-3" style="background:#f8fafc;">
+        <div class="fw-semibold mb-1"><iconify-icon icon="mdi:file-clock-outline" class="me-1"></iconify-icon>Menunggu Invoice Utama</div>
+        <div class="text-muted small">Pelunasan dan pemotongan stok dicatat setelah invoice utama diterbitkan, yaitu setelah pekerjaan selesai.</div>
+    </div>
+    @elseif($s1 && !$s2)
     <div class="border rounded-3 p-3" style="background:#f0f9ff;border-color:#bae6fd!important;">
         <div class="fw-semibold mb-2" style="color:#0369a1;">
             <iconify-icon icon="mdi:package-check" class="me-1"></iconify-icon>Catat Pelunasan & Potong Stok

@@ -2,15 +2,17 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasDownPaymentFlow;
 use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Model;
 
 class InvoiceBuilding extends Model
 {
-    use Auditable;
+    use Auditable, HasDownPaymentFlow;
     protected $table = 'invoice_building';
 
     protected $fillable = [
+        'dp_number', 'dp_paid_at', 'final_issued_at', 'final_issued_by',
         'customer_building_id', 'branch_id', 'user_id',
         'type', 'price', 'discount', 'down_payment', 'total_price',
         'remaining_payment', 'status', 'invoice_number', 'invoice_date',
@@ -20,6 +22,8 @@ class InvoiceBuilding extends Model
     ];
 
     protected $casts = [
+        'dp_paid_at'      => 'datetime',
+        'final_issued_at' => 'datetime',
         'pelunasan_at'     => 'datetime',
         'stock_deducted_at'=> 'datetime',
         'waste_percent'    => 'float',

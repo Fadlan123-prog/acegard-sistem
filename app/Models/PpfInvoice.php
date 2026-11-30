@@ -2,15 +2,17 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasDownPaymentFlow;
 use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Model;
 
 class PpfInvoice extends Model
 {
-    use Auditable;
+    use Auditable, HasDownPaymentFlow;
     protected $table = 'ppf_invoices';
 
     protected $fillable = [
+        'dp_number', 'dp_paid_at', 'final_issued_at', 'final_issued_by',
         'branch_id','customer_ppf_id','customer_ppf_installation_id',
         'invoice_number','invoice_date','payment_method',
         'price','discount','downpayment','total_price','remaining_payment',
@@ -19,9 +21,16 @@ class PpfInvoice extends Model
     ];
 
     protected $casts = [
+        'dp_paid_at'      => 'datetime',
+        'final_issued_at' => 'datetime',
         'invoice_date'           => 'date',
         'commission_released_at' => 'datetime',
     ];
+
+    public function payments()
+    {
+        return $this->morphMany(InvoicePayment::class, 'payable')->orderBy('paid_at');
+    }
 
     public function branch()
     {

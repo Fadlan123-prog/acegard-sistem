@@ -18,10 +18,15 @@
     <h4>1. Pembayaran</h4>
     <ol>
         <li>Harga dan diskon pada invoice ini telah disepakati di awal dan tidak berubah setelah pesanan disetujui.</li>
-        <li>Uang muka (DP) dibayar saat {{ $isBuilding ? 'pesanan disetujui' : 'pemesanan' }}. Sisa tagihan dilunasi setelah pekerjaan selesai{{ $isBuilding ? ' dan diperiksa bersama' : ' dan sebelum serah terima' }}.</li>
+        @if($invoice->usesDpFlow())
+            <li>Uang muka (DP) dibayar lebih dulu dan harus lunas sebelum pengerjaan dimulai. Invoice utama diterbitkan setelah pekerjaan selesai, memuat data yang sama dan memperhitungkan uang muka yang sudah dibayar.</li>
+            <li>Sisa tagihan dilunasi setelah pekerjaan selesai{{ $isBuilding ? ' dan diperiksa bersama' : ' dan sebelum serah terima' }}.</li>
+        @else
+            <li>Tagihan dilunasi setelah pekerjaan selesai{{ $isBuilding ? ' dan diperiksa bersama' : ' dan sebelum serah terima' }}.</li>
+        @endif
         <li>Pembayaran boleh dicicil. Setiap pembayaran yang masuk dicatat pada bagian Pembayaran diterima, dan sisa tagihan ikut diperbarui.</li>
         <li>Transfer hanya ke rekening yang tertera di invoice ini. Simpan bukti transfer Anda.</li>
-        <li>Pembatalan setelah bahan disiapkan: DP tidak dikembalikan.</li>
+        @if($invoice->usesDpFlow())<li>Pembatalan setelah bahan disiapkan: DP tidak dikembalikan.</li>@endif
         <li>Seluruh transaksi tidak dapat dikembalikan (refund).</li>
     </ol>
 

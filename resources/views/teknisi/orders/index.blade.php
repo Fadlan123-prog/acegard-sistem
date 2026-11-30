@@ -137,7 +137,9 @@
                         Detail
                     </x-ui.button>
 
-                    @if ($isTeknisi && in_array($workStatus, ['pending', 'accepted']))
+                    @if ($isTeknisi && in_array($workStatus, ['pending', 'accepted']) && $invoice?->usesDpFlow() && ! $invoice->isDpPaid())
+                        <span class="badge bg-warning text-dark">Menunggu uang muka lunas</span>
+                    @elseif ($isTeknisi && in_array($workStatus, ['pending', 'accepted']))
                         @if ($workStatus === 'pending')
                             <form action="{{ route('teknisi.job.accept', $order->id) }}" method="POST">
                                 @csrf

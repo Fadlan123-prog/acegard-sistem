@@ -139,6 +139,10 @@ class TeknisiDashboardController extends Controller
             return back()->with('error', 'Order tidak dapat diterima karena status tidak valid.');
         }
 
+        if ($invoice->usesDpFlow() && ! $invoice->isDpPaid()) {
+            return back()->with('error', 'Uang muka invoice ini belum lunas. Pengerjaan baru bisa dimulai setelah uang muka lunas.');
+        }
+
         $invoice->update([
             'work_status' => 'accepted',
             'accepted_at' => now(),
@@ -166,6 +170,10 @@ class TeknisiDashboardController extends Controller
             return back()->with('error', 'Order tidak dapat diselesaikan karena status tidak valid.');
         }
 
+        if ($invoice->usesDpFlow() && ! $invoice->isDpPaid()) {
+            return back()->with('error', 'Uang muka invoice ini belum lunas. Pengerjaan baru bisa dimulai setelah uang muka lunas.');
+        }
+
         $customer->load(['branch:id,name,city', 'tukang:id,name', 'kenek:id,name']);
 
         return view('teknisi.job-complete', [
@@ -190,6 +198,10 @@ class TeknisiDashboardController extends Controller
 
         if (!$invoice || !in_array($invoice->work_status, ['pending', 'accepted'])) {
             return back()->with('error', 'Order tidak dapat diselesaikan karena status tidak valid.');
+        }
+
+        if ($invoice->usesDpFlow() && ! $invoice->isDpPaid()) {
+            return back()->with('error', 'Uang muka invoice ini belum lunas. Pengerjaan baru bisa dimulai setelah uang muka lunas.');
         }
 
         $request->validate([

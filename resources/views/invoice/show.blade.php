@@ -18,6 +18,8 @@
     $isThirdCar            = $commissionPreviewData['is_third_car']  ?? false;
 @endphp
 
+@include('invoice._dp-flow', ['invoice' => $invoice, 'type' => 'car'])
+
 <x-ui.card class="mb-3">
     <div class="py-1">
 
@@ -78,6 +80,11 @@
                         <a href="{{ route('work-orders.index', ['work_status' => 'pending_qc']) }}">Penugasan Pekerjaan</a>.
                     @endif
                 </div>
+            </div>
+            @elseif($s1 && !$s2 && !$invoice->isFinalIssued())
+            <div class="border rounded-3 p-3 flex-fill" style="background:#f8fafc;">
+                <div class="fw-semibold mb-1"><iconify-icon icon="mdi:file-clock-outline" class="me-1"></iconify-icon>Menunggu Invoice Utama</div>
+                <div class="text-muted small">Pelunasan dicatat setelah invoice utama diterbitkan, yaitu setelah pekerjaan selesai.</div>
             </div>
             @elseif($s1 && !$s2)
             <div class="border rounded-3 p-3 flex-fill" style="background:#f0f9ff;border-color:#bae6fd!important;">
