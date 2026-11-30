@@ -56,7 +56,7 @@ class InvoiceDocumentTest extends TestCase
 
         foreach (['INVOICE', 'Ditagihkan kepada', 'Budi Contoh', 'Sebagian dibayar', 'Pembayaran diterima', 'Uang muka (DP)', 'Cicilan 1',
                   'Rp 4.500.000', 'Rp 2.500.000', 'Sisa tagihan', 'Jl. Uji No. 1', 'PT Uji Coba', '1234567890', 'BRI',
-                  'SYARAT &amp; KETENTUAN', 'disepakati di awal', 'sah tanpa tanda tangan basah', 'Ditandatangani oleh Owner'] as $text) {
+                  'SYARAT &amp; KETENTUAN', 'disepakati di awal', 'sah tanpa tanda tangan basah', 'Ditandatangani dan dicap secara digital'] as $text) {
             $this->assertStringContainsString($text, $html, "Tidak ditemukan: {$text}");
         }
         $this->assertStringNotContainsString('Please transfer', $html);
@@ -144,5 +144,50 @@ class InvoiceDocumentTest extends TestCase
 
         $this->assertDatabaseHas('branches', ['id' => $this->branch->id, 'bank_name' => 'Bank Mandiri', 'bank_account_number' => '9988776655']);
         $this->actingAs($super)->get(route('branches.edit', $this->branch->id))->assertOk()->assertSee('9988776655')->assertSee('Rekening Pembayaran');
+    }
+
+    public function test_address_does_not_repeat_the_city_already_written_in_it(): void
+    {
+        $full = 'Jl. KH. Hasyim Ashari, Nerogtog, Kec. Cipondoh, Kota Tangerang, Banten 15146';
+        $this->branch->update(['address' => $full, 'city' => 'Tangerang', 'province' => 'Banten', 'postal_code' => '15146']);
+        $this->assertSame($full, InvoiceDocument::address($this->branch->fresh()));
+
+        $this->branch->update(['address' => 'Jl. Uji No. 1', 'city' => 'Bandung', 'province' => 'Jawa Barat', 'postal_code' => '40286']);
+        $this->assertSame('Jl. Uji No. 1, Bandung, Jawa Barat, 40286', InvoiceDocument::address($this->branch->fresh()));
+    }
+
+    public function test_zero_discount_is_shown_without_a_minus_sign(): void
+    {
+        $invoice = $this->carInvoice();
+        $invoice->update(['discount' => 0, 'total_price' => 4800000, 'remaining_payment' => 3800000]);
+        $invoice = $invoice->fresh()->load('customer.customerProducts');
+
+        $html = $this->html('invoice.pdf', ['invoice' => $invoice, 'customer' => $invoice->customer]);
+
+        $this->assertStringNotContainsString('- Rp 0', $html);
+        $this->assertStringContainsString('Rp 0', $html);
+    }
+
+    public function test_payment_method_is_shown_prominently_from_the_latest_payment(): void
+    {
+        $invoice = $this->carInvoice();
+        $admin = $this->userWithRole('admin', $this->branch);
+        $this->actingAs($admin)->post(route('invoice.pelunasan', $invoice->id), ['amount' => 1000000, 'payment_method' => 'cash']);
+        $this->actingAs($admin)->post(route('invoice.pelunasan', $invoice->id), ['amount' => 500000, 'payment_method' => 'transfer']);
+
+        $invoice = $invoice->fresh()->load('customer.customerProducts');
+        $html = $this->html('invoice.pdf', ['invoice' => $invoice, 'customer' => $invoice->customer]);
+
+        $this->assertStringContainsString('Metode pembayaran', $html);
+        $this->assertMatchesRegularExpression('/class="val">TRANSFER</', $html);
+    }
+
+    public function test_closing_block_does_not_print_the_signed_by_owner_line(): void
+    {
+        $invoice = $this->carInvoice()->load('customer.customerProducts');
+        $html = $this->html('invoice.pdf', ['invoice' => $invoice, 'customer' => $invoice->customer]);
+
+        $this->assertStringNotContainsString('oleh Owner', $html);
+        $this->assertStringContainsString('ACEGARD INDONESIA', $html);
     }
 }

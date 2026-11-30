@@ -12,7 +12,6 @@
             <img class="cap" src="{{ Doc::logoPath() }}" alt="Cap ACEGARD">
             @if($sig)<br><img class="sig" src="{{ $sig }}" alt="Tanda tangan">@else<div class="blank"></div>@endif
             <div class="name">ACEGARD INDONESIA</div>
-            <div class="muted">Ditandatangani oleh Owner</div>
             <div class="dig">Ditandatangani dan dicap secara digital</div>
         </td>
     </tr>

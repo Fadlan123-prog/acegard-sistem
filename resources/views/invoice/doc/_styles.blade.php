@@ -24,9 +24,13 @@
     .sum .sub td { color: #4b5565; font-size: 9.5px; padding-left: 8px; }
     .due { background: #14171f; color: #ffffff; padding: 8px 12px; margin-top: 8px; }
     .due.paid { background: #0e7a49; }
-    .due td { color: #ffffff; }
-    .due .lbl { font-size: 8.5px; text-transform: uppercase; letter-spacing: 1px; }
-    .due .amt { font-size: 15px; font-weight: bold; text-align: right; }
+    .due td { color: #ffffff; vertical-align: middle; padding: 2px 0; }
+    .due .lbl { font-size: 8.5px; text-transform: uppercase; letter-spacing: 1px; line-height: 1.2; }
+    .due .amt { font-size: 15px; font-weight: bold; text-align: right; line-height: 1.2; }
+    table.method { margin-top: 8px; border: 1.5px solid #14171f; background: #f6f7fa; }
+    table.method td { padding: 8px 11px; vertical-align: middle; }
+    table.method .lbl { font-size: 8.5px; text-transform: uppercase; letter-spacing: 1px; color: #4b5565; font-weight: bold; }
+    table.method .val { text-align: right; font-size: 14px; font-weight: bold; letter-spacing: 1.5px; color: #14171f; }
     .acc { font-size: 14px; font-weight: bold; letter-spacing: 1px; margin: 3px 0; }
     .close { margin-top: 14px; }
     .close .note { font-size: 9.5px; color: #4b5565; }

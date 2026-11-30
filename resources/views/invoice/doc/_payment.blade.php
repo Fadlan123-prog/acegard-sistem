@@ -11,6 +11,9 @@
     $dpAmount  = $invoice->dpAmount();
     $dpPaid    = $isDp ? $invoice->dpPaidAmount() : 0;
     $dpDue     = $isDp ? $invoice->dpRemaining() : 0;
+    // Metode dari pembayaran terakhir yang tercatat; bila belum ada pembayaran, metode yang dipilih di invoice.
+    $lastMethod  = collect($rows)->pluck('method')->filter()->last() ?: $method;
+    $shownMethod = $lastMethod ? mb_strtoupper(Doc::method($lastMethod)) : null;
 @endphp
 <table style="margin-top: 14px;">
     <tr>
@@ -22,14 +25,16 @@
                 <div class="muted">a.n. {{ $bank['name'] }}</div>
                 <div class="muted" style="font-size: 9px; margin-top: 4px;">Cantumkan nomor invoice pada berita transfer.</div>
             </div>
-            @if($method && ! $isDp)
-                <div class="muted" style="margin-top: 8px;">Metode pembayaran terakhir: <span class="b" style="color:#14171f;">{{ Doc::method($method) }}</span></div>
+            @if($shownMethod)
+                <table class="method">
+                    <tr><td class="lbl">Metode pembayaran</td><td class="val">{{ $shownMethod }}</td></tr>
+                </table>
             @endif
         </td>
         <td>
             <table class="sum">
                 <tr><td>Harga</td><td class="r">{{ Doc::idr($invoice->price) }}</td></tr>
-                <tr><td>Diskon</td><td class="r">- {{ Doc::idr($invoice->discount) }}</td></tr>
+                <tr><td>Diskon</td><td class="r">{{ (int) $invoice->discount > 0 ? '- ' : '' }}{{ Doc::idr($invoice->discount) }}</td></tr>
                 <tr class="tot"><td>Total pekerjaan</td><td class="r">{{ Doc::idr($invoice->total_price) }}</td></tr>
             </table>
             @if($isDp)

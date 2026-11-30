@@ -39,8 +39,12 @@ class InvoiceDocument
             return config('invoice.default_address');
         }
 
-        return collect([$branch->address, $branch->district, $branch->city, $branch->province, $branch->postal_code])
-            ->filter(fn ($v) => filled($v))->implode(', ');
+        // Alamat di data cabang sering sudah lengkap. Kota, provinsi, dan kode pos hanya ditambahkan bila belum tertulis di dalamnya.
+        $address = trim((string) $branch->address);
+        $extra   = collect([$branch->district, $branch->city, $branch->province, $branch->postal_code])
+            ->filter(fn ($v) => filled($v) && ! str_contains(mb_strtolower($address), mb_strtolower(trim((string) $v))));
+
+        return $extra->isEmpty() ? $address : $address . ', ' . $extra->implode(', ');
     }
 
     /** @return array{bank:string,name:string,number:string} */
