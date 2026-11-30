@@ -11,6 +11,7 @@
         <td class="r"><div class="b" style="font-size: 14px; letter-spacing: 1px;">SYARAT &amp; KETENTUAN</div><div class="muted">{{ $invoice->invoice_number }}</div></td>
     </tr>
 </table>
+<div class="hdline"></div>
 
 <div class="tc">
     <p style="margin-top: 12px;">Dengan melakukan pembayaran atas invoice ini, pelanggan menyatakan telah membaca dan menyetujui syarat dan ketentuan berikut.</p>

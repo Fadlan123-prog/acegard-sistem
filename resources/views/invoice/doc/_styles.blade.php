@@ -9,6 +9,7 @@
     .b { font-weight: bold; }
     .h3 { font-size: 8.5px; text-transform: uppercase; letter-spacing: 1px; color: #4b5565; font-weight: bold; margin: 0 0 5px; }
     .logo { width: 128px; }
+    .hdline { border-top: 2px solid #14171f; margin-top: 12px; }
     .ttl { font-size: 20px; font-weight: bold; letter-spacing: 2px; }
     .stamp { display: inline-block; margin-top: 5px; padding: 2px 9px; border: 1.2px solid; font-weight: bold; font-size: 9px; letter-spacing: 1px; text-transform: uppercase; }
     .stamp.paid { color: #0e7a49; border-color: #0e7a49; background: #e3f5ec; }
@@ -27,7 +28,8 @@
     .due td { color: #ffffff; vertical-align: middle; padding: 2px 0; }
     .due .lbl { font-size: 8.5px; text-transform: uppercase; letter-spacing: 1px; line-height: 1.2; }
     .due .amt { font-size: 15px; font-weight: bold; text-align: right; line-height: 1.2; }
-    table.method { margin-top: 8px; border: 1.5px solid #14171f; background: #f6f7fa; }
+    .methodbox { margin-top: 8px; border: 1.5px solid #14171f; background: #f6f7fa; }
+    table.method { width: 100%; }
     table.method td { padding: 8px 11px; vertical-align: middle; }
     table.method .lbl { font-size: 8.5px; text-transform: uppercase; letter-spacing: 1px; color: #4b5565; font-weight: bold; }
     table.method .val { text-align: right; font-size: 14px; font-weight: bold; letter-spacing: 1.5px; color: #14171f; }

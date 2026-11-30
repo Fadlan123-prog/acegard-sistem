@@ -26,9 +26,11 @@
                 <div class="muted" style="font-size: 9px; margin-top: 4px;">Cantumkan nomor invoice pada berita transfer.</div>
             </div>
             @if($shownMethod)
-                <table class="method">
-                    <tr><td class="lbl">Metode pembayaran</td><td class="val">{{ $shownMethod }}</td></tr>
-                </table>
+                <div class="methodbox">
+                    <table class="method">
+                        <tr><td class="lbl">Metode pembayaran</td><td class="val">{{ $shownMethod }}</td></tr>
+                    </table>
+                </div>
             @endif
         </td>
         <td>
