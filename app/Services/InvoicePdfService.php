@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\Invoice;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Illuminate\Support\Str;
 
 class InvoicePdfService
 {
@@ -25,8 +24,6 @@ class InvoicePdfService
         }
 
         $branch    = $customer->branch;
-        $branchKey = $branch ? Str::slug($branch->name) : 'default';
-        $view      = $this->resolveInvoiceViewForBranch($branchKey);
 
         // Ambil dari ENV biar aman untuk server/cli/queue
         $publicPath = env('INVOICE_PUBLIC_PATH', public_path());
@@ -45,7 +42,7 @@ class InvoicePdfService
                 'chroot'          => $publicPath,
                 'isRemoteEnabled' => true,
             ])
-            ->loadView($view, [
+            ->loadView('invoice.pdf', [
                 'invoice'         => $invoice,
                 'customer'        => $customer,
                 'customerProduct' => $customer->customerProducts,
@@ -53,16 +50,5 @@ class InvoicePdfService
             ]);
 
         return $pdf->output(); // <— binary PDF
-    }
-
-    protected function resolveInvoiceViewForBranch(string $branchKey): string
-    {
-        $candidate1 = "invoice.branches.$branchKey";
-        if (view()->exists($candidate1)) return $candidate1;
-
-        $candidate2 = "invoice.pdf_{$branchKey}";
-        if (view()->exists($candidate2)) return $candidate2;
-
-        return 'invoice.pdf';
     }
 }

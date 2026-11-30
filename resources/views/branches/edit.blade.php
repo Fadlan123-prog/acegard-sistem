@@ -148,6 +148,9 @@
     <li><a href="#sec-alamat">
       <span class="bn-icon"><iconify-icon icon="mdi:map-marker-outline"></iconify-icon></span> Alamat
     </a></li>
+    <li><a href="#sec-rekening">
+      <span class="bn-icon"><iconify-icon icon="mdi:bank-outline"></iconify-icon></span> Rekening
+    </a></li>
     <li><a href="#sec-manajemen">
       <span class="bn-icon"><iconify-icon icon="mdi:account-star-outline"></iconify-icon></span> Manajemen
     </a></li>
@@ -354,6 +357,42 @@
               @error('address')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>
 
+          </div>
+        </div>
+      </div>
+
+      {{-- ── Section: Rekening Pembayaran ── --}}
+      <div id="sec-rekening" class="br-section">
+        <div class="br-section-head">
+          <div class="sec-icon si-teal"><iconify-icon icon="mdi:bank-outline"></iconify-icon></div>
+          <div>
+            <p class="sec-title">Rekening Pembayaran</p>
+            <p class="sec-desc">Tercetak di invoice cabang ini. Kosong = memakai rekening bawaan pusat.</p>
+          </div>
+        </div>
+        <div class="br-section-body">
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label for="bank_name" class="form-label">Nama Bank</label>
+              <input type="text" name="bank_name" id="bank_name" maxlength="100"
+                     class="form-control @error('bank_name') is-invalid @enderror"
+                     value="{{ old('bank_name', $branch->bank_name) }}" placeholder="Bank Central Asia (BCA)">
+              @error('bank_name')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+            <div class="col-md-4">
+              <label for="bank_account_name" class="form-label">Atas Nama</label>
+              <input type="text" name="bank_account_name" id="bank_account_name" maxlength="150"
+                     class="form-control @error('bank_account_name') is-invalid @enderror"
+                     value="{{ old('bank_account_name', $branch->bank_account_name) }}" placeholder="Nama pemilik rekening">
+              @error('bank_account_name')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+            <div class="col-md-4">
+              <label for="bank_account_number" class="form-label">Nomor Rekening</label>
+              <input type="text" name="bank_account_number" id="bank_account_number" maxlength="50"
+                     class="form-control @error('bank_account_number') is-invalid @enderror"
+                     value="{{ old('bank_account_number', $branch->bank_account_number) }}" placeholder="1234567890">
+              @error('bank_account_number')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
           </div>
         </div>
       </div>

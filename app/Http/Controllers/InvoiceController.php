@@ -586,11 +586,6 @@ class InvoiceController extends Controller
 
         $branch = $customer->branch;
 
-        $keys = $this->candidateBranchKeys($branch);
-        $view = $this->resolveInvoiceViewForBranch($keys);
-
-        // Debug sementara kalau mau cek
-
         $publicPath = public_path();
 
         config([
@@ -604,7 +599,7 @@ class InvoiceController extends Controller
                 'chroot'          => $publicPath,
                 'isRemoteEnabled' => true,
             ])
-            ->loadView($view, [
+            ->loadView('invoice.pdf', [
                 'invoice'         => $invoice,
                 'customer'        => $customer,
                 'customerProduct' => $customer->customerProducts,
@@ -650,84 +645,4 @@ class InvoiceController extends Controller
             abort(403, 'Anda tidak memiliki akses ke invoice dari cabang lain.');
         }
     }
-
-    protected function candidateBranchKeys($branch): array
-    {
-        if (!$branch) {
-            return ['default'];
-        }
-
-        $keys = [];
-
-        $name = trim((string) $branch->name);
-        $city = trim((string) ($branch->city ?? ''));
-
-        /*
-        |--------------------------------------------------------------------------
-        | Contoh:
-        | Acegard Bengkulu -> acegard-bengkulu
-        | Bengkulu         -> bengkulu
-        |--------------------------------------------------------------------------
-        */
-        if ($name !== '') {
-            $keys[] = Str::slug($name);
-
-            // Hilangkan kata Acegard di depan
-            $withoutAcegard = preg_replace('/^acegard\s+/i', '', $name);
-            $keys[] = Str::slug($withoutAcegard);
-        }
-
-        if ($city !== '') {
-            $keys[] = Str::slug($city);
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Fallback manual berdasarkan keyword
-        |--------------------------------------------------------------------------
-        */
-        $lowerName = strtolower($name . ' ' . $city);
-
-        if (str_contains($lowerName, 'pusat')) {
-            $keys[] = 'pusat';
-        }
-
-        if (str_contains($lowerName, 'bandung')) {
-            $keys[] = 'bandung';
-        }
-
-        if (str_contains($lowerName, 'bengkulu')) {
-            $keys[] = 'bengkulu';
-        }
-
-        if (str_contains($lowerName, 'jambi')) {
-            $keys[] = 'jambi';
-        }
-
-        return collect($keys)
-            ->filter()
-            ->unique()
-            ->values()
-            ->toArray();
-    }
-
-    protected function resolveInvoiceViewForBranch(array $keys): string
-    {
-        foreach ($keys as $key) {
-            $candidates = [
-                "invoice.branches.$key",
-                "invoice.pdf_$key",
-                "invoice.$key",
-            ];
-
-            foreach ($candidates as $view) {
-                if (view()->exists($view)) {
-                    return $view;
-                }
-            }
-        }
-
-        return 'invoice.pdf';
-    }
-
 }

@@ -545,9 +545,6 @@ class InvoiceBuildingController extends Controller
         }
 
         $branch = $customer->branch;
-        $branchKey = $branch ? Str::slug($branch->name) : 'default';
-
-        $view = $this->resolveInvoiceViewForBranch($branchKey);
 
         $publicPath = public_path();
 
@@ -562,7 +559,7 @@ class InvoiceBuildingController extends Controller
                 'chroot'          => $publicPath,
                 'isRemoteEnabled' => true,
             ])
-            ->loadView($view, [
+            ->loadView('invoice.building.pdf', [
                 'invoice'  => $invoice,
                 'customer' => $customer,
                 'branch'   => $branch,
@@ -578,22 +575,5 @@ class InvoiceBuildingController extends Controller
         } while (InvoiceBuilding::where('invoice_number', $invoiceNumber)->exists());
 
         return $invoiceNumber;
-    }
-
-    protected function resolveInvoiceViewForBranch(string $branchKey): string
-    {
-        $candidate1 = "invoice.building.branches.$branchKey";
-
-        if (view()->exists($candidate1)) {
-            return $candidate1;
-        }
-
-        $candidate2 = "invoice.building.pdf_{$branchKey}";
-
-        if (view()->exists($candidate2)) {
-            return $candidate2;
-        }
-
-        return 'invoice.building.pdf';
     }
 }

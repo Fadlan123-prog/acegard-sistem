@@ -226,8 +226,6 @@ class PpfInvoiceController extends Controller
         if (!$customer) abort(404, 'Customer PPF untuk invoice ini tidak ditemukan.');
 
         $branch    = $invoice->branch;
-        $branchKey = $branch ? Str::slug($branch->name) : 'default';
-        $view      = $this->resolvePpfInvoiceViewForBranch($branchKey);
 
         // ✅ Ambil public path yang benar (lokal/prod)
         // Kalau mau custom di server, set di .env: PDF_PUBLIC_PATH=/home/acegardi/public_html
@@ -254,7 +252,7 @@ class PpfInvoiceController extends Controller
                 'chroot'          => $publicPath,
                 'isRemoteEnabled' => true,
             ])
-            ->loadView($view, [
+            ->loadView('ppf-invoices.print', [
                 'invoice'      => $invoice,
                 'customer'     => $customer,
                 'installation' => $invoice->installation,
@@ -309,21 +307,5 @@ class PpfInvoiceController extends Controller
         }
 
         return back()->with('success', 'Komisi PPF berhasil dirilis.');
-    }
-
-    protected function resolvePpfInvoiceViewForBranch(string $branchKey): string
-    {
-        // 1) resources/views/invoices/ppf/branches/{slug}.blade.php
-        $candidates = [
-            "invoices.ppf.branches.$branchKey",
-            "invoices.ppf.pdf_$branchKey",
-            "ppf-invoices.print", // default (yang kamu sudah buat)
-        ];
-
-        foreach ($candidates as $v) {
-            if (view()->exists($v)) return $v;
-        }
-
-        return "ppf-invoices.print";
     }
 }
