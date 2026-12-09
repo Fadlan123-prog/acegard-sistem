@@ -1,6 +1,7 @@
 @if($href)
 <a
-    href="{{ $href }}"
+    {{-- decode dulu: atribut href="{{ ... }}" di pemanggil sudah di-escape, tanpa ini "&" jadi "&amp;amp;" dan query kedua dst. (mis. format=pdf) rusak --}}
+    href="{{ html_entity_decode($href, ENT_QUOTES) }}"
     {{ $attributes->merge(['class' => $classes]) }}
     @if($disabled || $loading) aria-disabled="true" @endif
     @if($loading) aria-busy="true" @endif
